@@ -1,0 +1,26 @@
+import type { Metadata, Viewport } from "next";
+import { Bodoni_Moda, DM_Sans, Playfair_Display } from "next/font/google";
+import { siteConfig } from "@/config/site";
+import "./globals.css";
+
+const sans = DM_Sans({ subsets: ["latin"], weight: ["400", "500", "600", "700"], variable: "--font-dm-sans", display: "swap" });
+const display = Playfair_Display({ subsets: ["latin"], weight: ["400", "500", "600"], style: ["normal", "italic"], variable: "--font-playfair", display: "swap" });
+const editorial = Bodoni_Moda({ subsets: ["latin"], weight: ["400"], variable: "--font-bodoni", display: "swap" });
+
+export const metadata: Metadata = {
+  metadataBase: new URL(siteConfig.url),
+  title: { default: `${siteConfig.name} — ${siteConfig.tagline}`, template: `%s | ${siteConfig.name}` },
+  description: siteConfig.description,
+  openGraph: { type: "website", siteName: siteConfig.name, images: [{ url: "/images/hero.webp" }] },
+  icons: { icon: "/favicon.png" },
+};
+
+export const viewport: Viewport = { width: "device-width", initialScale: 1, themeColor: "#f8f4eb" };
+
+export default function RootLayout({ children }: { children: React.ReactNode }) {
+  return (
+    <html lang="en" className={`${sans.variable} ${display.variable} ${editorial.variable}`}>
+      <body className="font-sans antialiased">{children}</body>
+    </html>
+  );
+}

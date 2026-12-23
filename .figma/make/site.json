@@ -1,0 +1,10 @@
+{
+  "description": "Shop skincare products through a polished online storefront with product details and secure Razorpay checkout.",
+  "robots": {
+    "index": false
+  },
+  "accessibility": {
+    "addBypassLinks": false,
+    "ignoreReducedMotion": false
+  }
+}

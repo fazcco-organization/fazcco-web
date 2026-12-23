@@ -1,0 +1,38 @@
+# dependencies
+node_modules/
+.pnpm-store/
+
+# next.js / build output
+.next/
+out/
+build/
+dist/
+next-env.d.ts
+*.tsbuildinfo
+
+# environment files (never commit secrets)
+.env
+.env.*
+!.env.example
+
+# logs and caches
+*.log
+logs/
+.cache/
+coverage/
+
+# local tooling / editor / OS
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+.tmp-*
+.claude-replay.*
+
+# platform-managed agent state
+/.plugins/
+/.opencode-skills/
+/.figma/design-context/
+
+# local scratch
+scratch/
