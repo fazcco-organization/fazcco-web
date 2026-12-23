@@ -1,44 +1,77 @@
 import "server-only";
+import { classifyDbError, isDatabaseConfigured } from "@/lib/db";
+import { areDevFixturesAllowed } from "@/lib/env";
+import { getActiveProductBySlugRepo, getFeaturedProductsRepo, listActiveCategoriesRepo, listActiveProductsRepo } from "./repository";
 import type { Category, DataResult, Product } from "./types";
 
 /**
- * Storefront read API. Phase 1: there is no database yet, so this returns either
- * clearly-labelled development fixtures (USE_DEV_FIXTURES=true) or an `unavailable`
- * result. Phase 2 replaces the body with repository calls; callers do not change.
+ * Single storefront catalogue data entry point.
+ * - Uses Drizzle/MySQL whenever DATABASE_URL (or host+name) is configured.
+ * - On DB failure, returns typed `unavailable` vs `error` — NEVER silently substitutes fixtures.
+ * - Development fixtures are strictly gated to non-production when USE_DEV_FIXTURES=true AND no DB is configured.
  */
-
-const fixturesEnabled = () => process.env.USE_DEV_FIXTURES === "true";
 
 const UNAVAILABLE: DataResult<never> = {
   status: "unavailable",
-  message: "The product catalogue is not connected yet.",
+  message: "The product catalogue is temporarily unavailable.",
 };
 
-async function allProducts(): Promise<DataResult<Product[]>> {
-  if (!fixturesEnabled()) return UNAVAILABLE;
+const QUERY_ERROR: DataResult<never> = {
+  status: "error",
+  message: "Something went wrong while loading products.",
+};
+
+async function loadFixtureProducts(): Promise<Product[]> {
   const { fixtureProducts } = await import("@/dev-fixtures/products");
-  return { status: "ok", data: fixtureProducts, source: "fixtures" };
+  return fixtureProducts;
 }
 
 export function catalogueIsFixtureBacked(): boolean {
-  return fixturesEnabled();
+  return !isDatabaseConfigured() && areDevFixturesAllowed();
+}
+
+function handleDbFailure(err: unknown): DataResult<never> {
+  return classifyDbError(err) === "unavailable" ? UNAVAILABLE : QUERY_ERROR;
 }
 
 export async function listCategories(): Promise<DataResult<Category[]>> {
-  const result = await allProducts();
-  if (result.status !== "ok") return result;
+  if (isDatabaseConfigured()) {
+    try {
+      const data = await listActiveCategoriesRepo();
+      return { status: "ok", data, source: "database" };
+    } catch (err) {
+      return handleDbFailure(err);
+    }
+  }
+  if (!areDevFixturesAllowed()) return UNAVAILABLE;
+
+  const products = await loadFixtureProducts();
   const seen = new Map<string, Category>();
-  for (const p of result.data) seen.set(p.categorySlug, { slug: p.categorySlug, name: p.categoryName });
-  return { status: "ok", data: [...seen.values()], source: result.source };
+  for (const p of products) seen.set(p.categorySlug, { slug: p.categorySlug, name: p.categoryName });
+  return { status: "ok", data: [...seen.values()], source: "fixtures" };
 }
 
 export type ProductPage = { items: Product[]; total: number; page: number; pageSize: number };
 
-export async function listProducts(opts: { categorySlug?: string; query?: string; page?: number; pageSize?: number }): Promise<DataResult<ProductPage & { catalogueEmpty: boolean }>> {
-  const result = await allProducts();
-  if (result.status !== "ok") return result;
+export async function listProducts(opts: {
+  categorySlug?: string;
+  query?: string;
+  page?: number;
+  pageSize?: number;
+}): Promise<DataResult<ProductPage & { catalogueEmpty: boolean }>> {
+  if (isDatabaseConfigured()) {
+    try {
+      const data = await listActiveProductsRepo(opts);
+      return { status: "ok", data, source: "database" };
+    } catch (err) {
+      return handleDbFailure(err);
+    }
+  }
+  if (!areDevFixturesAllowed()) return UNAVAILABLE;
+
+  const all = await loadFixtureProducts();
   const q = opts.query?.trim().toLowerCase();
-  const filtered = result.data.filter(
+  const filtered = all.filter(
     (p) =>
       (!opts.categorySlug || p.categorySlug === opts.categorySlug) &&
       (!q || `${p.name} ${p.step} ${p.categoryName} ${p.description}`.toLowerCase().includes(q)),
@@ -47,25 +80,43 @@ export async function listProducts(opts: { categorySlug?: string; query?: string
   const page = Math.max(1, opts.page ?? 1);
   return {
     status: "ok",
-    source: result.source,
+    source: "fixtures",
     data: {
       items: filtered.slice((page - 1) * pageSize, page * pageSize),
       total: filtered.length,
       page,
       pageSize,
-      catalogueEmpty: result.data.length === 0,
+      catalogueEmpty: all.length === 0,
     },
   };
 }
 
 export async function getProductBySlug(slug: string): Promise<DataResult<Product | null>> {
-  const result = await allProducts();
-  if (result.status !== "ok") return result;
-  return { status: "ok", source: result.source, data: result.data.find((p) => p.slug === slug) ?? null };
+  if (isDatabaseConfigured()) {
+    try {
+      const data = await getActiveProductBySlugRepo(slug);
+      return { status: "ok", data, source: "database" };
+    } catch (err) {
+      return handleDbFailure(err);
+    }
+  }
+  if (!areDevFixturesAllowed()) return UNAVAILABLE;
+
+  const all = await loadFixtureProducts();
+  return { status: "ok", source: "fixtures", data: all.find((p) => p.slug === slug) ?? null };
 }
 
 export async function getFeaturedProducts(limit = 8): Promise<DataResult<Product[]>> {
-  const result = await allProducts();
-  if (result.status !== "ok") return result;
-  return { status: "ok", source: result.source, data: result.data.slice(0, limit) };
+  if (isDatabaseConfigured()) {
+    try {
+      const data = await getFeaturedProductsRepo(limit);
+      return { status: "ok", data, source: "database" };
+    } catch (err) {
+      return handleDbFailure(err);
+    }
+  }
+  if (!areDevFixturesAllowed()) return UNAVAILABLE;
+
+  const all = await loadFixtureProducts();
+  return { status: "ok", source: "fixtures", data: all.slice(0, limit) };
 }

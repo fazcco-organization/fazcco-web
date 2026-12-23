@@ -37,35 +37,43 @@ The design draws packaging as procedural SVG (`ProductArt`) because no photos ex
 - Products get Cloudinary images through the admin (mandatory lifecycle).
 - When a product has **no image**, the storefront renders the design's SVG packaging as a *visual placeholder* (component `ProductVisual`). This is a presentation fallback driven by DB fields (`name`, a nullable `pack_style`, `tint`), not product data.
 
-## Layout (planned)
+## Layout (implemented through Phase 2)
 
 ```
 src/
   app/
-    (storefront)/ page, products, categories, cart, checkout, orders, account, pages
-    (auth)/ login, register, forgot, reset
-    admin/ (own layout, noindex, session + permission guard)
-    api/ payments/webhook (raw body), jobs/*, uploads/sign
+    (storefront)/ page, products, categories, search, cart, checkout, auth, account, track-order, legal pages
+    admin/ (own layout, noindex, hidden in prod until Phase 3 auth)
+    api/
+      auth/ (register, login, logout, me, forgot-password, reset-password)
+      products/ (list, [slug])
+      cart/ (get, items, items/[variantId], coupon)
+      checkout/quote/
+      orders/ (list/create, [orderNumber], track)
+      jobs/release-reservations/ (CRON_SECRET guarded)
   components/ ui/ layout/ shared/
-  features/ products categories cart checkout orders customers payments shipping inventory
-  lib/ db auth cloudinary razorpay brevo whatsapp validation env
-  config/ types/
+  features/ products shipping coupons inventory cart orders customers auth checkout pages admin
+  lib/
+    db/ (config.ts, index.ts, schema/{common,identity,media,catalog,inventory,commerce,operations,index}.ts)
+    auth/ (password.ts, tokens.ts, cookies.ts, permissions.ts, rate-limit.ts, customer-auth.ts, admin-auth.ts)
+    validation/ (schemas.ts)
+    env.ts, errors.ts, http.ts, money.ts, ulid.ts
+  config/ content/ dev-fixtures/ tests/integration/
+scripts/ db-migrate.ts
+drizzle/ 0000_wandering_bushwacker.sql (+ meta)
 docs/
-drizzle/ (migrations)
 design-reference/ (original Vite sources, kept untouched)
 ```
 
-Server Components by default. Client components only for: mobile menu, bag drawer, quantity steppers, shelf scroller, checkout form, admin forms.
+Server Components by default. Client components only for: mobile menu, bag drawer, quantity steppers, shelf scroller, checkout form, admin nav, modal/gallery.
 
-## Key flows (summary; detail in later phases)
+## Key flows (Phase 2 backend foundation implemented)
 
-- **Cart**: guest cart in a signed httpOnly cookie holding only `{variantId, qty}`; logged-in cart in DB, merged on login. Prices never come from the client.
-- **Checkout**: server recomputes lines, coupon, shipping (state rule), tax; reserves stock in a transaction; creates `pending` order, then Razorpay order; amount in paise.
-- **Payment**: order is `paid` only after server-side signature verification on `/verify` **or** a verified webhook; webhook uses raw body HMAC; `payment_events.provider_event_id` unique for idempotency; reservation expiry job releases stock.
-- **Cloudinary**: replace = upload → DB update (transaction) → delete old (only if unreferenced); failures go to `media_deletion_queue` with retries. Signed server-side upload; type/size validation.
-- **Notifications**: `notifications` outbox table with unique `(event_key, channel)`, sent after commit, retried by job. Brevo and WhatsApp adapters behind one interface.
-- **Shipping**: `ShippingProvider` interface; `manual-state-rules` first; Shiprocket adapter later.
-- **Admin**: separate `admin_users` with roles/permissions; every server action calls `requirePermission()`; audit log on writes.
+- **Database access (`src/lib/db/`)**: lazy `mysql2` pool cached on `globalThis`, configured via canonical `DB_HOST`/`DB_PORT`/`DB_USERNAME`/`DB_PASSWORD`/`DB_DATABASE`/`DB_SSL` variables (with conflict rejection if combined with `DATABASE_URL`), UTC (`timezone: "Z"`), TLSv1.2 + certificate verification for TiDB Cloud and configurable `DB_SSL=false` for Hostinger MySQL 8, bounded retry wrapper `withTransaction()` for deadlocks & TiDB write conflicts, `classifyDbError()` distinguishing `unavailable` vs `error`. Never connects during static Next.js build.
+- **Authentication, CSRF & RBAC (`src/lib/auth/`)**: Node `crypto.scrypt` password hashing, 256-bit opaque tokens stored as SHA-256 hashes in separate `customer_sessions` / `admin_sessions` tables, HttpOnly/SameSite=Lax/Secure-in-prod cookies, explicit `Origin`/`Referer`/`Sec-Fetch-Site` CSRF validation (`assertSameOrigin`) on all state-changing browser API routes, constant-time dummy verification + generic error responses preventing account enumeration, portable MySQL `rate_limits`, and server-side RBAC (`requireAdminPermission`). Zero default credentials.
+- **Catalog (`src/features/products/`)**: Drizzle repository (`repository.ts`) wired into `queries.ts`. Production strictly blocks fixture fallback (`NODE_ENV !== "production" && USE_DEV_FIXTURES === "true"`).
+- **Cart & Checkout (`src/features/cart/`, `src/features/coupons/`, `src/features/shipping/`, `src/features/inventory/`, `src/features/orders/`)**: server-authoritative pricing in integer paise; guest & customer DB carts with automatic merge on login/register; atomic conditional SQL inventory reservation (`on_hand - reserved >= qty`, sorted by `variant_id` to prevent deadlocks) with TTL and `POST /api/jobs/release-reservations` cleanup; idempotent pending order creation (`status: "pending_payment"`, `paymentStatus: "pending"`); immutable `order_items` & `order_addresses` snapshots; strict customer ownership checks; unpredictable `trackingToken` (SHA-256 hashed) + rate-limited guest tracking.
+- **Deferred to Phase 4**: Razorpay order creation & raw-body HMAC webhook verification (orders remain `pending` until verified), Cloudinary upload/replace/delete lifecycle (`media_assets` & `media_deletion_queue` tables ready), Brevo email outbox & WhatsApp adapter (`notifications` table ready), Shiprocket adapter (`ShippingProvider` interface ready).
 
 ## Open decisions (status)
 

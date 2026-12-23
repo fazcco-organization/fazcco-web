@@ -1,0 +1,63 @@
+import "server-only";
+import { z } from "zod";
+
+const boolFlag = z
+  .enum(["true", "false", "1", "0", ""])
+  .optional()
+  .transform((v) => v === "true" || v === "1");
+
+const positiveInt = (fallback: number, min: number, max: number) =>
+  z
+    .string()
+    .optional()
+    .transform((v) => {
+      if (!v) return fallback;
+      const n = Number.parseInt(v, 10);
+      if (!Number.isFinite(n)) return fallback;
+      return Math.max(min, Math.min(max, n));
+    });
+
+const envSchema = z.object({
+  NODE_ENV: z.enum(["development", "test", "production"]).default("development"),
+  NEXT_PUBLIC_SITE_URL: z.string().url().default("http://localhost:3000"),
+  USE_DEV_FIXTURES: boolFlag,
+  ADMIN_SHELL_PREVIEW: boolFlag,
+
+  DB_HOST: z.string().trim().optional(),
+  DB_PORT: positiveInt(4000, 1, 65535),
+  DB_USERNAME: z.string().trim().optional(),
+  DB_PASSWORD: z.string().optional(),
+  DB_DATABASE: z.string().trim().optional(),
+  DB_SSL: z.enum(["true", "false", "require", "verify_identity", ""]).optional(),
+  DB_SSL_CA_PATH: z.string().trim().optional(),
+  DB_POOL_SIZE: positiveInt(0, 0, 50),
+  DB_CONNECT_TIMEOUT_MS: positiveInt(10_000, 1_000, 60_000),
+
+  SESSION_COOKIE_NAME: z.string().trim().min(1).default("fazcco_session"),
+  ADMIN_SESSION_COOKIE_NAME: z.string().trim().min(1).default("fazcco_admin_session"),
+  GUEST_CART_COOKIE_NAME: z.string().trim().min(1).default("fazcco_cart"),
+  SESSION_TTL_DAYS: positiveInt(30, 1, 90),
+  ADMIN_SESSION_TTL_HOURS: positiveInt(12, 1, 72),
+  ORDER_RESERVATION_TTL_MINUTES: positiveInt(20, 5, 120),
+
+  CRON_SECRET: z.string().trim().optional(),
+});
+
+export type ServerEnv = z.infer<typeof envSchema>;
+
+/** Reads and validates environment variables lazily at call time (safe during static builds). */
+export function getServerEnv(): ServerEnv {
+  return envSchema.parse(process.env);
+}
+
+export function isProduction(): boolean {
+  return process.env.NODE_ENV === "production";
+}
+
+/**
+ * Fixtures are strictly development-only. Even if USE_DEV_FIXTURES=true is accidentally
+ * set in production, production will NEVER fall back to fixture products.
+ */
+export function areDevFixturesAllowed(): boolean {
+  return process.env.NODE_ENV !== "production" && process.env.USE_DEV_FIXTURES === "true";
+}

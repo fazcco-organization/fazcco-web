@@ -1,0 +1,13 @@
+{
+  "version": "7",
+  "dialect": "mysql",
+  "entries": [
+    {
+      "idx": 0,
+      "version": "5",
+      "when": 1798009865561,
+      "tag": "0000_wandering_bushwacker",
+      "breakpoints": true
+    }
+  ]
+}
