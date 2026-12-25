@@ -1,8 +1,36 @@
+export function resolveSiteUrl(raw: string | undefined = process.env.NEXT_PUBLIC_SITE_URL): string {
+  if (raw === undefined) {
+    return "http://localhost:3000";
+  }
+
+  const trimmed = raw.trim();
+  if (!trimmed) {
+    throw new Error(
+      "NEXT_PUBLIC_SITE_URL is empty. Configure a valid http(s) origin (for example, https://your-domain.com).",
+    );
+  }
+
+  let parsed: URL;
+  try {
+    parsed = new URL(trimmed);
+  } catch {
+    throw new Error(
+      "Invalid NEXT_PUBLIC_SITE_URL. Expected a full http(s) URL (for example, https://your-domain.com).",
+    );
+  }
+
+  if (parsed.protocol !== "http:" && parsed.protocol !== "https:") {
+    throw new Error("Invalid NEXT_PUBLIC_SITE_URL. Only http and https protocols are supported.");
+  }
+
+  return parsed.origin;
+}
+
 export const siteConfig = {
   name: "FAZCCO",
   tagline: "The Art of Everyday Skincare",
   description: "Discover FAZCCO skincare, from daily cleansing to your evening ritual.",
-  url: process.env.NEXT_PUBLIC_SITE_URL ?? "http://localhost:3000",
+  url: resolveSiteUrl(),
 } as const;
 
 export const navLinks = [
