@@ -11,7 +11,7 @@ type PhotoProps = {
   priority?: boolean;
 };
 
-/** Local editorial photograph. Frame owns the aspect ratio so layout never shifts. */
+/** Editorial photograph. Frame owns the aspect ratio so layout never shifts. */
 export default function Photo({ src, alt, className = "", imgClassName = "", sizes = "100vw", priority }: PhotoProps) {
   const positioned = /\b(?:absolute|fixed|sticky|static)\b/.test(className);
   return (
