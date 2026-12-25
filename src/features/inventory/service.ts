@@ -8,7 +8,7 @@ export type ReserveLine = { variantId: number; quantity: number; productName?: s
 export type CommitOrderReservationsInput = {
   orderId: number;
   expectedItems: { variantId: number | null; quantity: number }[];
-  actorAdminId: number;
+  actorAdminId?: number | null;
   now?: Date;
 };
 
@@ -221,7 +221,7 @@ export async function commitOrderReservationsInTx(
       referenceType: "order",
       referenceId: String(input.orderId),
       note: `onHand -${res.quantity}; reserved -${res.quantity}; available unchanged`,
-      actorAdminId: input.actorAdminId,
+      actorAdminId: input.actorAdminId ?? null,
     });
   }
 

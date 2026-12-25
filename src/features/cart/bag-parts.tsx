@@ -49,17 +49,43 @@ export function BagPending() {
   return <div className="py-14 text-center text-sm" role="status">Loading your bag…</div>;
 }
 
+export type QuoteSummary = {
+  subtotalPaise: number;
+  discountPaise: number;
+  shippingPaise: number;
+  taxPaise: number;
+  totalPaise: number;
+  freeShippingApplied?: boolean;
+};
+
 /** Order summary box. Amounts other than the item subtotal are decided by the server at checkout. */
-export function OrderSummary({ children }: { children?: React.ReactNode }) {
+export function OrderSummary({ quote, quoteLoading, children }: { quote?: QuoteSummary | null; quoteLoading?: boolean; children?: React.ReactNode }) {
   const bag = useBag();
   return (
     <div className="border border-ink/20 bg-white/40 p-5 sm:p-6">
       <h2 className="font-display text-2xl">Order summary</h2>
       <dl className="mt-4 space-y-2 text-sm">
-        <div className="flex justify-between gap-3"><dt>Items ({bag.count})</dt><dd>{formatMoney(bag.displaySubtotalPaise)}</dd></div>
-        <div className="flex justify-between gap-3"><dt>Discount</dt><dd className="text-right">Applied at checkout</dd></div>
-        <div className="flex justify-between gap-3"><dt>Shipping</dt><dd className="text-right">Based on your delivery state</dd></div>
-        <div className="flex justify-between gap-3"><dt>Taxes</dt><dd className="text-right">Shown at checkout if applicable</dd></div>
+        <div className="flex justify-between gap-3"><dt>Items ({bag.count})</dt><dd>{formatMoney(quote ? quote.subtotalPaise : bag.displaySubtotalPaise)}</dd></div>
+        <div className="flex justify-between gap-3">
+          <dt>Discount</dt>
+          <dd className="text-right">{quote ? (quote.discountPaise > 0 ? `-${formatMoney(quote.discountPaise)}` : "₹0") : "Applied at checkout"}</dd>
+        </div>
+        <div className="flex justify-between gap-3">
+          <dt>Shipping</dt>
+          <dd className="text-right">
+            {quoteLoading ? "Calculating…" : quote ? (quote.shippingPaise === 0 ? "Free" : formatMoney(quote.shippingPaise)) : "Based on your delivery state"}
+          </dd>
+        </div>
+        <div className="flex justify-between gap-3">
+          <dt>Taxes</dt>
+          <dd className="text-right">{quote ? (quote.taxPaise > 0 ? formatMoney(quote.taxPaise) : "Included") : "Shown at checkout if applicable"}</dd>
+        </div>
+        {quote && (
+          <div className="flex justify-between gap-3 border-t border-ink/15 pt-3 text-base font-semibold">
+            <dt>Total</dt>
+            <dd>{formatMoney(quote.totalPaise)}</dd>
+          </div>
+        )}
       </dl>
       <p className="mt-4 border-t border-ink/15 pt-4 text-sm">The final payable amount is calculated and confirmed by our server before payment.</p>
       {children}

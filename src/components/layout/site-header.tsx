@@ -1,9 +1,9 @@
 "use client";
 
+import Image from "next/image";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
-import Butterfly from "@/components/ui/butterfly";
 import Icon from "@/components/ui/icon";
 import { navLinks } from "@/config/site";
 import { useBag } from "@/features/cart/bag-context";
@@ -41,8 +41,15 @@ export default function SiteHeader() {
           <button type="button" className={`${iconBtn} md:hidden`} aria-label={menuOpen ? "Close menu" : "Open menu"} aria-controls="mobile-nav" aria-expanded={menuOpen} onClick={() => setMenuOpen(!menuOpen)}>
             <Icon name={menuOpen ? "close" : "menu"} />
           </button>
-          <Link href="/" aria-label="FAZCCO home" className={`${iconBtn} hidden md:grid`}>
-            <Butterfly className={`w-9 ${isHome ? "" : "text-gold"}`} />
+          <Link href="/" aria-label="FAZCCO home" className="hidden min-h-11 items-center md:inline-flex">
+            <Image
+              src={isHome ? "/images/fazcco-logo-light.png" : "/images/fazcco-logo-dark.png"}
+              alt="FAZCCO"
+              width={561}
+              height={272}
+              priority
+              className="h-10 w-auto object-contain lg:h-11"
+            />
           </Link>
         </div>
         <nav aria-label="Main navigation" className="hidden items-center gap-3 text-sm font-medium md:flex lg:gap-7">
@@ -50,8 +57,15 @@ export default function SiteHeader() {
             <Link key={l.href} href={l.href} className="inline-flex min-h-11 shrink-0 items-center hover:underline" aria-current={pathname === l.href ? "page" : undefined}>{l.label}</Link>
           ))}
         </nav>
-        <Link href="/" aria-label="FAZCCO home" className={`${iconBtn} md:hidden`}>
-          <Butterfly className={`w-8 ${isHome ? "" : "text-gold"}`} />
+        <Link href="/" aria-label="FAZCCO home" className="inline-flex min-h-11 items-center justify-center md:hidden">
+          <Image
+            src={isHome ? "/images/fazcco-logo-light.png" : "/images/fazcco-logo-dark.png"}
+            alt="FAZCCO"
+            width={561}
+            height={272}
+            priority
+            className="h-9 w-auto object-contain"
+          />
         </Link>
         <div className="flex items-center justify-self-end">
           <Link href="/search" aria-label="Search products" className={iconBtn}><Icon name="search" className="size-5" /></Link>
