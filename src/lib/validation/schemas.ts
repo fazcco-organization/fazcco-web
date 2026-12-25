@@ -455,3 +455,16 @@ export const updateAdminOrderStatusSchema = z.object({
     .optional()
     .transform((v) => (v === "" ? undefined : v)),
 });
+
+export const createRazorpayOrderSchema = z.object({
+  orderNumber: z.string().trim().min(4).max(32),
+  trackingToken: z.string().trim().min(16).max(128).optional(),
+});
+
+export const verifyRazorpayPaymentSchema = z.object({
+  orderNumber: z.string().trim().min(4).max(32),
+  trackingToken: z.string().trim().min(16).max(128).optional(),
+  razorpayOrderId: z.string().trim().min(4).max(128),
+  razorpayPaymentId: z.string().trim().min(4).max(128),
+  razorpaySignature: z.string().trim().min(16).max(256),
+});

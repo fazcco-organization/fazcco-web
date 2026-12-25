@@ -1,3 +1,4 @@
+import Image from "next/image";
 import Link from "next/link";
 import Butterfly from "@/components/ui/butterfly";
 import Icon from "@/components/ui/icon";
@@ -28,11 +29,18 @@ export default async function HomePage() {
     <div className="bg-[#eeece7] text-olive">
       <section aria-labelledby="hero-title" className="relative isolate aspect-[1.1] min-h-[285px] overflow-hidden bg-[#75523e] sm:aspect-[8/5]">
         <Photo src={EDITORIAL_IMAGES.eye} alt="" priority sizes="100vw" className="absolute inset-0 -z-20" imgClassName="object-[center_43%]" />
-        <h1 id="hero-title" className="absolute inset-x-[1.7%] bottom-[-1.5%] text-[#f5f1e9]">
+        <h1 id="hero-title" className="absolute inset-x-[4%] bottom-[4%] sm:inset-x-[3.5%] sm:bottom-[3.5%]">
           <span className="sr-only">FAZCCO</span>
-          <svg aria-hidden="true" viewBox="0 0 1160 370" className="block w-full overflow-visible font-editorial" fill="currentColor">
-            <text x="0" y="317" fontSize="400" textLength="1160" lengthAdjust="spacingAndGlyphs">fazcco</text>
-          </svg>
+          <Image
+            src="/images/fazcco-wordmark-light.png"
+            alt=""
+            aria-hidden="true"
+            width={561}
+            height={103}
+            priority
+            sizes="93vw"
+            className="block h-auto w-full drop-shadow-[0_4px_24px_rgba(32,18,10,0.45)]"
+          />
         </h1>
       </section>
 

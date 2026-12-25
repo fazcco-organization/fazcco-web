@@ -45,6 +45,11 @@ const envSchema = z.object({
   CLOUDINARY_CLOUD_NAME: z.string().trim().optional(),
   CLOUDINARY_API_KEY: z.string().trim().optional(),
   CLOUDINARY_API_SECRET: z.string().trim().optional(),
+
+  RAZORPAY_KEY_ID: z.string().trim().optional(),
+  RAZORPAY_KEY_SECRET: z.string().trim().optional(),
+  RAZORPAY_WEBHOOK_SECRET: z.string().trim().optional(),
+  NEXT_PUBLIC_RAZORPAY_KEY_ID: z.string().trim().optional(),
 });
 
 export type ServerEnv = z.infer<typeof envSchema>;
@@ -64,4 +69,14 @@ export function isProduction(): boolean {
  */
 export function areDevFixturesAllowed(): boolean {
   return process.env.NODE_ENV !== "production" && process.env.USE_DEV_FIXTURES === "true";
+}
+
+export function isRazorpayConfigured(): boolean {
+  const env = getServerEnv();
+  return Boolean(env.RAZORPAY_KEY_ID && env.RAZORPAY_KEY_SECRET && env.NEXT_PUBLIC_RAZORPAY_KEY_ID);
+}
+
+export function isRazorpayWebhookConfigured(): boolean {
+  const env = getServerEnv();
+  return Boolean(env.RAZORPAY_WEBHOOK_SECRET);
 }
