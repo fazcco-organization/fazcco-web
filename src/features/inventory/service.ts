@@ -1,10 +1,16 @@
-import { and, eq, lte, sql } from "drizzle-orm";
+import { and, asc, eq, lte, sql } from "drizzle-orm";
 import { getDb, withTransaction, type DbExecutor, type FazccoDb } from "@/lib/db";
 import { inventory, inventoryMovements, inventoryReservations, orders, orderStatusHistory } from "@/lib/db/schema";
-import { InsufficientStockError } from "@/lib/errors";
+import { ConflictError, InsufficientStockError } from "@/lib/errors";
 import { ulid } from "@/lib/ulid";
 
 export type ReserveLine = { variantId: number; quantity: number; productName?: string };
+export type CommitOrderReservationsInput = {
+  orderId: number;
+  expectedItems: { variantId: number | null; quantity: number }[];
+  actorAdminId: number;
+  now?: Date;
+};
 
 /**
  * Atomically reserves stock for an order inside an active transaction.
@@ -115,6 +121,111 @@ export async function releaseOrderReservationsInTx(
   }
 
   return releasedCount;
+}
+
+/**
+ * Atomically commits all active stock reservations for an order inside an active transaction.
+ * Fails closed if any reservation is non-active, expired, duplicated, missing, or mismatched
+ * against the immutable `order_items` quantities.
+ */
+export async function commitOrderReservationsInTx(
+  tx: DbExecutor,
+  input: CommitOrderReservationsInput,
+): Promise<number> {
+  const now = input.now ?? new Date();
+
+  if (input.expectedItems.length === 0) {
+    throw new ConflictError("Order has no items to commit inventory for.");
+  }
+
+  const expectedByVariant = new Map<number, number>();
+  for (const item of input.expectedItems) {
+    if (item.variantId === null || !Number.isInteger(item.variantId) || item.variantId <= 0) {
+      throw new ConflictError("Order item is missing a valid variant reference; cannot verify reservation.");
+    }
+    if (!Number.isInteger(item.quantity) || item.quantity <= 0) {
+      throw new ConflictError("Order item has an invalid quantity.");
+    }
+    expectedByVariant.set(item.variantId, (expectedByVariant.get(item.variantId) ?? 0) + item.quantity);
+  }
+
+  const allReservations = await tx
+    .select()
+    .from(inventoryReservations)
+    .where(eq(inventoryReservations.orderId, input.orderId))
+    .orderBy(asc(inventoryReservations.variantId), asc(inventoryReservations.id));
+
+  if (allReservations.length === 0) {
+    throw new ConflictError("Order inventory reservations are missing.");
+  }
+
+  const seenByVariant = new Map<number, number>();
+  for (const res of allReservations) {
+    if (res.status !== "active") {
+      throw new ConflictError("Order inventory reservations are in an inconsistent state and cannot be committed.");
+    }
+    if (res.expiresAt <= now) {
+      throw new ConflictError("Order reservation has expired and cannot be confirmed.");
+    }
+    if (seenByVariant.has(res.variantId)) {
+      throw new ConflictError("Duplicate inventory reservations detected for order.");
+    }
+    if (!expectedByVariant.has(res.variantId)) {
+      throw new ConflictError("Order has unexpected inventory reservations not matching order items.");
+    }
+    seenByVariant.set(res.variantId, res.quantity);
+  }
+
+  if (seenByVariant.size !== expectedByVariant.size) {
+    throw new ConflictError("Order inventory reservations are missing or incomplete.");
+  }
+  for (const [variantId, expectedQty] of expectedByVariant.entries()) {
+    if (seenByVariant.get(variantId) !== expectedQty) {
+      throw new ConflictError("Order inventory reservation quantities do not match order items.");
+    }
+  }
+
+  for (const res of allReservations) {
+    const [resUpd] = await tx
+      .update(inventoryReservations)
+      .set({ status: "committed" })
+      .where(and(eq(inventoryReservations.id, res.id), eq(inventoryReservations.status, "active")));
+
+    if (resUpd.affectedRows !== 1) {
+      throw new ConflictError("Order inventory reservation changed concurrently.");
+    }
+
+    const [invUpd] = await tx
+      .update(inventory)
+      .set({
+        onHand: sql`CAST(${inventory.onHand} AS SIGNED) - ${res.quantity}`,
+        reserved: sql`CAST(${inventory.reserved} AS SIGNED) - ${res.quantity}`,
+        updatedAt: now,
+      })
+      .where(
+        and(
+          eq(inventory.variantId, res.variantId),
+          sql`CAST(${inventory.onHand} AS SIGNED) >= ${res.quantity}`,
+          sql`CAST(${inventory.reserved} AS SIGNED) >= ${res.quantity}`,
+        ),
+      );
+
+    if (invUpd.affectedRows !== 1) {
+      throw new ConflictError("Inventory state changed concurrently; cannot commit reservation.");
+    }
+
+    await tx.insert(inventoryMovements).values({
+      variantId: res.variantId,
+      delta: 0,
+      reason: "order_committed",
+      referenceType: "order",
+      referenceId: String(input.orderId),
+      note: `onHand -${res.quantity}; reserved -${res.quantity}; available unchanged`,
+      actorAdminId: input.actorAdminId,
+    });
+  }
+
+  return allReservations.length;
 }
 
 /**

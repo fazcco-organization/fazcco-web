@@ -1,5 +1,11 @@
 import { describe, expect, it } from "vitest";
-import { createOrderSchema, shippingAddressSchema, trackOrderSchema } from "./schemas";
+import {
+  adminOrderListQuerySchema,
+  createOrderSchema,
+  shippingAddressSchema,
+  trackOrderSchema,
+  updateAdminOrderStatusSchema,
+} from "./schemas";
 
 describe("Zod validation schemas", () => {
   it("validates Indian shipping addresses and normalizes state & email", () => {
@@ -53,5 +59,59 @@ describe("Zod validation schemas", () => {
       items: [{ variantId: "01ARZ3NDEKTSV4RRFFQ69G5FAV", quantity: 0 }],
     });
     expect(res.success).toBe(false);
+  });
+
+  it("validates admin order list query defaults, filters, and date range ordering", () => {
+    const defaults = adminOrderListQuerySchema.parse({});
+    expect(defaults).toEqual({
+      status: "all",
+      paymentStatus: "all",
+      sort: "created_desc",
+      page: 1,
+      pageSize: 25,
+    });
+
+    const filtered = adminOrderListQuerySchema.parse({
+      q: " FZC-2026 ",
+      status: "confirmed",
+      paymentStatus: "paid",
+      dateFrom: "2026-12-01",
+      dateTo: "2026-12-25",
+      sort: "total_desc",
+      page: "2",
+      pageSize: "50",
+    });
+    expect(filtered.q).toBe("FZC-2026");
+    expect(filtered.page).toBe(2);
+    expect(filtered.pageSize).toBe(50);
+
+    expect(
+      adminOrderListQuerySchema.safeParse({
+        dateFrom: "2026-12-25",
+        dateTo: "2026-12-01",
+      }).success,
+    ).toBe(false);
+
+    expect(
+      adminOrderListQuerySchema.safeParse({
+        dateFrom: "12/25/2026",
+      }).success,
+    ).toBe(false);
+  });
+
+  it("validates admin order status transition payload and trims empty notes", () => {
+    const parsed = updateAdminOrderStatusSchema.parse({
+      toStatus: "confirmed",
+      note: "   ",
+    });
+    expect(parsed).toEqual({ toStatus: "confirmed", note: undefined });
+
+    const withNote = updateAdminOrderStatusSchema.parse({
+      toStatus: "packed",
+      note: " Packed and sealed ",
+    });
+    expect(withNote).toEqual({ toStatus: "packed", note: "Packed and sealed" });
+
+    expect(updateAdminOrderStatusSchema.safeParse({ toStatus: "unknown" }).success).toBe(false);
   });
 });

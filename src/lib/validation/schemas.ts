@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { INDIA_STATES } from "@/config/india-states";
+import { ORDER_STATUS_VALUES, PAYMENT_STATUS_VALUES } from "@/lib/db/schema/commerce";
 import { MAX_LINE_QUANTITY } from "@/config/site";
 
 const VALID_STATE_CODES = new Set<string>(INDIA_STATES.map(([code]) => code));
@@ -415,4 +416,42 @@ export const updateMediaAssetSchema = z.object({
     .max(255, "Alt text must be 255 characters or fewer.")
     .nullable()
     .transform((v) => (v === "" ? null : v)),
+});
+
+const dateOnlySchema = z
+  .string()
+  .trim()
+  .regex(/^\d{4}-\d{2}-\d{2}$/, "Date must use YYYY-MM-DD format.");
+
+export const adminOrderListQuerySchema = z
+  .object({
+    q: z.string().trim().max(100, "Search query must be 100 characters or fewer.").optional(),
+    status: z.enum(["all", ...ORDER_STATUS_VALUES]).default("all"),
+    paymentStatus: z.enum(["all", ...PAYMENT_STATUS_VALUES]).default("all"),
+    dateFrom: dateOnlySchema.optional(),
+    dateTo: dateOnlySchema.optional(),
+    sort: z.enum(["created_desc", "created_asc", "total_desc", "total_asc"]).default("created_desc"),
+    page: z.coerce.number().int().min(1).max(1000).default(1),
+    pageSize: z.coerce.number().int().min(1).max(100).default(25),
+  })
+  .superRefine((data, ctx) => {
+    if (data.dateFrom && data.dateTo && data.dateFrom > data.dateTo) {
+      ctx.addIssue({
+        code: "custom",
+        message: "End date must be on or after start date.",
+        path: ["dateTo"],
+      });
+    }
+  });
+
+export const updateAdminOrderStatusSchema = z.object({
+  toStatus: z.enum(ORDER_STATUS_VALUES, {
+    message: "Invalid target order status.",
+  }),
+  note: z
+    .string()
+    .trim()
+    .max(255, "Note must be 255 characters or fewer.")
+    .optional()
+    .transform((v) => (v === "" ? undefined : v)),
 });
