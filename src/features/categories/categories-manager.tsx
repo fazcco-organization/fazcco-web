@@ -7,6 +7,7 @@ import Badge from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { CheckboxField, SelectField, TextAreaField, TextField } from "@/components/ui/fields";
 import { ConfirmDialog, Modal } from "@/components/ui/modal";
+import MediaPickerModal from "@/features/media/components/media-picker-modal";
 import type { AdminCategoryDto, CategoryListResult, MediaPickerOption } from "./service";
 
 function slugifyClient(input: string): string {
@@ -73,6 +74,8 @@ export default function CategoriesManager({
   const [modalOpen, setModalOpen] = useState(false);
   const [editing, setEditing] = useState<AdminCategoryDto | null>(null);
   const [form, setForm] = useState<FormState>(EMPTY_FORM);
+  const [selectedImagePreview, setSelectedImagePreview] = useState<{ url: string; label: string } | null>(null);
+  const [mediaPickerOpen, setMediaPickerOpen] = useState(false);
   const [slugTouched, setSlugTouched] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
   const [fieldErrors, setFieldErrors] = useState<Record<string, string[]>>({});
@@ -116,6 +119,7 @@ export default function CategoriesManager({
     setEditing(null);
     const nextOrder = data.items.length > 0 ? Math.max(...data.items.map((c) => c.sortOrder)) + 1 : 0;
     setForm({ ...EMPTY_FORM, sortOrder: String(nextOrder) });
+    setSelectedImagePreview(null);
     setSlugTouched(false);
     setFormError(null);
     setFieldErrors({});
@@ -125,6 +129,7 @@ export default function CategoriesManager({
   function openEditModal(cat: AdminCategoryDto) {
     setEditing(cat);
     setForm(toFormState(cat));
+    setSelectedImagePreview(cat.imageUrl ? { url: cat.imageUrl, label: cat.name } : null);
     setSlugTouched(true);
     setFormError(null);
     setFieldErrors({});
@@ -613,26 +618,64 @@ export default function CategoriesManager({
               disabled={saving}
             />
 
-            <SelectField
-              id="cat-image"
-              label="Category image"
-              hint={
-                mediaOptions.length === 0
-                  ? "No uploaded media assets yet. Cloudinary upload arrives in Phase 4."
-                  : "Select an existing media asset."
-              }
-              value={form.imageAssetId}
-              onChange={(e) => setForm((prev) => ({ ...prev, imageAssetId: e.target.value }))}
-              error={fieldErrors.imageAssetId?.[0]}
-              disabled={saving}
-            >
-              <option value="">None</option>
-              {mediaOptions.map((m) => (
-                <option key={m.publicId} value={m.publicId}>
-                  {m.altText || m.publicId}
-                </option>
-              ))}
-            </SelectField>
+            <div>
+              <span className="mb-1.5 block text-xs font-semibold uppercase tracking-widest text-ink/75">
+                Category image
+              </span>
+              <div className="flex items-center gap-3 border border-ink/20 bg-paper p-2.5">
+                {selectedImagePreview ? (
+                  <Image
+                    src={selectedImagePreview.url}
+                    alt={selectedImagePreview.label}
+                    width={44}
+                    height={44}
+                    className="size-11 shrink-0 object-cover"
+                  />
+                ) : (
+                  <div className="grid size-11 shrink-0 place-items-center border border-dashed border-ink/25 text-[10px] text-ink/55">
+                    None
+                  </div>
+                )}
+                <div className="min-w-0 flex-1">
+                  <p className="truncate text-xs text-ink/80">
+                    {form.imageAssetId
+                      ? selectedImagePreview?.label || form.imageAssetId
+                      : "No image selected"}
+                  </p>
+                  <div className="mt-1.5 flex flex-wrap gap-2">
+                    <Button
+                      type="button"
+                      variant="outline"
+                      onClick={() => setMediaPickerOpen(true)}
+                      disabled={saving}
+                    >
+                      {form.imageAssetId ? "Change image" : "Choose image"}
+                    </Button>
+                    {form.imageAssetId && (
+                      <Button
+                        type="button"
+                        variant="outline"
+                        disabled={saving}
+                        onClick={() => {
+                          setForm((prev) => ({ ...prev, imageAssetId: "" }));
+                          setSelectedImagePreview(null);
+                        }}
+                      >
+                        Clear
+                      </Button>
+                    )}
+                  </div>
+                </div>
+              </div>
+              {fieldErrors.imageAssetId?.[0] && (
+                <p className="mt-1 text-xs text-error">{fieldErrors.imageAssetId[0]}</p>
+              )}
+              {mediaOptions.length === 0 && !form.imageAssetId && (
+                <p className="mt-1 text-xs text-ink/65">
+                  Choose from the Media Library or upload a new image.
+                </p>
+              )}
+            </div>
           </div>
 
           <div className="grid gap-4 sm:grid-cols-2">
@@ -698,6 +741,21 @@ export default function CategoriesManager({
         description={`Are you sure you want to permanently delete "${deleteTarget?.name}"? This cannot be undone.`}
         confirmLabel="Delete"
         busy={actionBusy}
+      />
+
+      <MediaPickerModal
+        open={mediaPickerOpen}
+        onClose={() => setMediaPickerOpen(false)}
+        onSelect={(asset) => {
+          setForm((prev) => ({ ...prev, imageAssetId: asset.publicId }));
+          setSelectedImagePreview({
+            url: asset.secureUrl,
+            label: asset.altText || asset.providerPublicId,
+          });
+        }}
+        selectedAssetIds={form.imageAssetId ? [form.imageAssetId] : []}
+        canUpload={canWrite}
+        title="Select Category Image"
       />
     </div>
   );

@@ -8,6 +8,8 @@ import Badge from "@/components/ui/badge";
 import { Button, LinkButton } from "@/components/ui/button";
 import { CheckboxField, SelectField, TextAreaField, TextField } from "@/components/ui/fields";
 import { ConfirmDialog } from "@/components/ui/modal";
+import MediaPickerModal from "@/features/media/components/media-picker-modal";
+import type { MediaAssetDto } from "@/features/media/service";
 import type { AdminProductDetailDto, ProductStatus } from "../admin-service";
 import type { PackStyle } from "../types";
 
@@ -71,12 +73,11 @@ function newVariantRow(index: number): VariantRowState {
 export default function AdminProductForm({
   product,
   categoryOptions,
-  mediaOptions,
   canWrite,
 }: {
   product?: AdminProductDetailDto;
   categoryOptions: CategoryOption[];
-  mediaOptions: MediaPickerOption[];
+  mediaOptions?: MediaPickerOption[];
   canWrite: boolean;
 }) {
   const router = useRouter();
@@ -125,7 +126,7 @@ export default function AdminProductForm({
       sortOrder: img.sortOrder,
     })) ?? [],
   );
-  const [selectedMediaId, setSelectedMediaId] = useState("");
+  const [mediaPickerOpen, setMediaPickerOpen] = useState(false);
 
   const [formError, setFormError] = useState<string | null>(null);
   const [successMsg, setSuccessMsg] = useState<string | null>(null);
@@ -158,16 +159,24 @@ export default function AdminProductForm({
     setVariants((prev) => prev.filter((_, idx) => idx !== index));
   }
 
-  function addImageFromMedia() {
-    if (!selectedMediaId) return;
-    if (images.some((i) => i.assetId === selectedMediaId)) return;
-    const asset = mediaOptions.find((m) => m.publicId === selectedMediaId);
-    if (!asset) return;
+  function addMediaAsset(asset: MediaAssetDto) {
+    if (images.some((i) => i.assetId === asset.publicId)) return;
     setImages((prev) => [
       ...prev,
       { assetId: asset.publicId, url: asset.secureUrl, altText: asset.altText ?? "", sortOrder: prev.length },
     ]);
-    setSelectedMediaId("");
+  }
+
+  function moveImage(index: number, direction: -1 | 1) {
+    const target = index + direction;
+    if (target < 0 || target >= images.length) return;
+    setImages((prev) => {
+      const next = [...prev];
+      const [item] = next.splice(index, 1);
+      if (!item) return prev;
+      next.splice(target, 0, item);
+      return next.map((row, idx) => ({ ...row, sortOrder: idx }));
+    });
   }
 
   async function handleSubmit(e: FormEvent<HTMLFormElement>) {
@@ -565,32 +574,19 @@ export default function AdminProductForm({
 
       {/* 4. Images */}
       <section className="border border-ink/20 bg-paper p-5 sm:p-6">
-        <h2 className="mb-2 font-display text-2xl">Product Images</h2>
-        <p className="mb-4 text-sm text-ink/75">
-          Select from existing media assets. Direct Cloudinary upload integration arrives in Phase 4.
-        </p>
-
-        {canWrite && mediaOptions.length > 0 && (
-          <div className="mb-4 flex flex-col gap-3 sm:flex-row sm:items-end">
-            <SelectField
-              id="prod-media-picker"
-              label="Add media asset"
-              value={selectedMediaId}
-              onChange={(e) => setSelectedMediaId(e.target.value)}
-              className="sm:max-w-sm sm:flex-1"
-            >
-              <option value="">Select asset…</option>
-              {mediaOptions.map((m) => (
-                <option key={m.publicId} value={m.publicId}>
-                  {m.altText || m.publicId}
-                </option>
-              ))}
-            </SelectField>
-            <Button type="button" variant="outline" onClick={addImageFromMedia} disabled={!selectedMediaId}>
-              Add image
-            </Button>
+        <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h2 className="font-display text-2xl">Product Images</h2>
+            <p className="mt-1 text-sm text-ink/75">
+              Select or upload Cloudinary images and arrange their gallery order.
+            </p>
           </div>
-        )}
+          {canWrite && (
+            <Button type="button" variant="outline" onClick={() => setMediaPickerOpen(true)} disabled={saving}>
+              Select or upload image
+            </Button>
+          )}
+        </div>
 
         {images.length === 0 ? (
           <p className="text-sm text-ink/70">No images attached yet; the storefront will display the packaging illustration fallback.</p>
@@ -602,7 +598,7 @@ export default function AdminProductForm({
                 <div className="min-w-0 flex-1">
                   <TextField
                     id={`img-alt-${idx}`}
-                    label="Alt text"
+                    label={`Alt text (#${idx + 1})`}
                     value={img.altText}
                     disabled={!canWrite || saving}
                     onChange={(e) =>
@@ -611,19 +607,50 @@ export default function AdminProductForm({
                   />
                 </div>
                 {canWrite && (
-                  <button
-                    type="button"
-                    onClick={() => setImages((prev) => prev.filter((_, i) => i !== idx))}
-                    className="text-xs font-semibold text-error underline"
-                  >
-                    Remove
-                  </button>
+                  <div className="flex flex-col items-end gap-1">
+                    <div className="flex gap-1">
+                      <button
+                        type="button"
+                        onClick={() => moveImage(idx, -1)}
+                        disabled={idx === 0 || saving}
+                        aria-label={`Move image ${idx + 1} up`}
+                        className="border border-ink/20 px-2 py-0.5 text-xs font-medium disabled:opacity-40"
+                      >
+                        Up
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => moveImage(idx, 1)}
+                        disabled={idx === images.length - 1 || saving}
+                        aria-label={`Move image ${idx + 1} down`}
+                        className="border border-ink/20 px-2 py-0.5 text-xs font-medium disabled:opacity-40"
+                      >
+                        Down
+                      </button>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => setImages((prev) => prev.filter((_, i) => i !== idx))}
+                      className="text-xs font-semibold text-error underline"
+                    >
+                      Remove
+                    </button>
+                  </div>
                 )}
               </li>
             ))}
           </ul>
         )}
       </section>
+
+      <MediaPickerModal
+        open={mediaPickerOpen}
+        onClose={() => setMediaPickerOpen(false)}
+        onSelect={addMediaAsset}
+        selectedAssetIds={images.map((i) => i.assetId)}
+        canUpload={canWrite}
+        title="Select Product Image"
+      />
 
       {/* 5. SEO */}
       <section className="border border-ink/20 bg-paper p-5 sm:p-6">

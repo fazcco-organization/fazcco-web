@@ -10,7 +10,7 @@ type Params = Promise<{ section: string }>;
 export const dynamicParams = false;
 export function generateStaticParams() {
   return adminSections
-    .filter((s) => s.slug !== "categories" && s.slug !== "products" && s.slug !== "inventory")
+    .filter((s) => s.slug !== "categories" && s.slug !== "products" && s.slug !== "inventory" && s.slug !== "media")
     .map((s) => ({ section: s.slug }));
 }
 

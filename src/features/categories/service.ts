@@ -53,11 +53,13 @@ async function resolveMediaAssetNumericId(
   if (assetPublicId === undefined) return undefined;
   if (assetPublicId === null) return null;
 
-  const rows = await db
+  const query = db
     .select({ id: mediaAssets.id })
     .from(mediaAssets)
     .where(eq(mediaAssets.publicId, assetPublicId))
     .limit(1);
+
+  const rows = await (typeof query.for === "function" ? query.for("update") : query);
 
   if (!rows[0]) {
     throw new ValidationError("Selected media asset was not found.");
@@ -232,21 +234,36 @@ export async function createCategory(
     throw new ValidationError("A valid URL slug could not be generated from this name.");
   }
 
-  const resolvedImageId = await resolveMediaAssetNumericId(input.imageAssetId, db);
   const publicId = ulid();
 
   try {
-    await db.insert(categories).values({
-      publicId,
-      slug,
-      name: input.name.trim(),
-      description: input.description ?? null,
-      imageAssetId: resolvedImageId ?? null,
-      sortOrder: input.sortOrder ?? 0,
-      isActive: input.isActive ?? true,
-      seoTitle: input.seoTitle ?? null,
-      seoDescription: input.seoDescription ?? null,
-    });
+    await withTransaction(async (tx) => {
+      const resolvedImageId = await resolveMediaAssetNumericId(input.imageAssetId, tx);
+
+      await tx.insert(categories).values({
+        publicId,
+        slug,
+        name: input.name.trim(),
+        description: input.description ?? null,
+        imageAssetId: resolvedImageId ?? null,
+        sortOrder: input.sortOrder ?? 0,
+        isActive: input.isActive ?? true,
+        seoTitle: input.seoTitle ?? null,
+        seoDescription: input.seoDescription ?? null,
+      });
+
+      await recordAdminAuditLog(
+        {
+          adminPublicId: actor.adminPublicId,
+          action: "category.create",
+          entityType: "category",
+          entityId: publicId,
+          metadata: { slug, name: input.name.trim(), isActive: input.isActive ?? true },
+          ip: actor.ip,
+        },
+        tx as unknown as FazccoDb,
+      );
+    }, db);
   } catch (err) {
     if (isDuplicateKeyError(err)) {
       throw new ConflictError("A category with this slug already exists.");
@@ -256,18 +273,6 @@ export async function createCategory(
     }
     throw err;
   }
-
-  await recordAdminAuditLog(
-    {
-      adminPublicId: actor.adminPublicId,
-      action: "category.create",
-      entityType: "category",
-      entityId: publicId,
-      metadata: { slug, name: input.name.trim(), isActive: input.isActive ?? true },
-      ip: actor.ip,
-    },
-    db,
-  );
 
   return getCategoryDtoByPublicId(publicId, db);
 }
@@ -287,33 +292,60 @@ export async function updateCategory(
   actor: CategoryActor,
   db: FazccoDb = getDb(),
 ): Promise<AdminCategoryDto> {
-  const existingRows = await db
-    .select()
-    .from(categories)
-    .where(eq(categories.publicId, publicId))
-    .limit(1);
-
-  const existing = existingRows[0];
-  if (!existing) {
-    throw new NotFoundError("Category not found.");
-  }
-
-  const resolvedImageId = await resolveMediaAssetNumericId(input.imageAssetId, db);
-
-  const updates: Partial<typeof categories.$inferInsert> = {};
-  if (input.name !== undefined) updates.name = input.name.trim();
-  if (input.slug !== undefined) updates.slug = input.slug.trim();
-  if (input.description !== undefined) updates.description = input.description;
-  if (resolvedImageId !== undefined) updates.imageAssetId = resolvedImageId;
-  if (input.sortOrder !== undefined) updates.sortOrder = input.sortOrder;
-  if (input.isActive !== undefined) updates.isActive = input.isActive;
-  if (input.seoTitle !== undefined) updates.seoTitle = input.seoTitle;
-  if (input.seoDescription !== undefined) updates.seoDescription = input.seoDescription;
+  let existingSlug = "";
+  let existingIsActive = true;
+  let nextSlug: string | undefined;
 
   try {
-    if (Object.keys(updates).length > 0) {
-      await db.update(categories).set(updates).where(eq(categories.id, existing.id));
-    }
+    await withTransaction(async (tx) => {
+      const existingRows = await tx
+        .select()
+        .from(categories)
+        .where(eq(categories.publicId, publicId))
+        .limit(1);
+
+      const existing = existingRows[0];
+      if (!existing) {
+        throw new NotFoundError("Category not found.");
+      }
+      existingSlug = existing.slug;
+      existingIsActive = existing.isActive;
+
+      const resolvedImageId = await resolveMediaAssetNumericId(input.imageAssetId, tx);
+
+      const updates: Partial<typeof categories.$inferInsert> = {};
+      if (input.name !== undefined) updates.name = input.name.trim();
+      if (input.slug !== undefined) {
+        updates.slug = input.slug.trim();
+        nextSlug = updates.slug;
+      }
+      if (input.description !== undefined) updates.description = input.description;
+      if (resolvedImageId !== undefined) updates.imageAssetId = resolvedImageId;
+      if (input.sortOrder !== undefined) updates.sortOrder = input.sortOrder;
+      if (input.isActive !== undefined) updates.isActive = input.isActive;
+      if (input.seoTitle !== undefined) updates.seoTitle = input.seoTitle;
+      if (input.seoDescription !== undefined) updates.seoDescription = input.seoDescription;
+
+      if (Object.keys(updates).length > 0) {
+        await tx.update(categories).set(updates).where(eq(categories.id, existing.id));
+      }
+
+      const statusChanged = input.isActive !== undefined && input.isActive !== existingIsActive;
+      await recordAdminAuditLog(
+        {
+          adminPublicId: actor.adminPublicId,
+          action: statusChanged ? "category.status_change" : "category.update",
+          entityType: "category",
+          entityId: publicId,
+          metadata: {
+            slug: nextSlug ?? existingSlug,
+            ...(statusChanged ? { fromActive: existingIsActive, toActive: input.isActive } : {}),
+          },
+          ip: actor.ip,
+        },
+        tx as unknown as FazccoDb,
+      );
+    }, db);
   } catch (err) {
     if (isDuplicateKeyError(err)) {
       throw new ConflictError("A category with this slug already exists.");
@@ -323,22 +355,6 @@ export async function updateCategory(
     }
     throw err;
   }
-
-  const statusChanged = input.isActive !== undefined && input.isActive !== existing.isActive;
-  await recordAdminAuditLog(
-    {
-      adminPublicId: actor.adminPublicId,
-      action: statusChanged ? "category.status_change" : "category.update",
-      entityType: "category",
-      entityId: publicId,
-      metadata: {
-        slug: updates.slug ?? existing.slug,
-        ...(statusChanged ? { fromActive: existing.isActive, toActive: input.isActive } : {}),
-      },
-      ip: actor.ip,
-    },
-    db,
-  );
 
   return getCategoryDtoByPublicId(publicId, db);
 }

@@ -366,3 +366,53 @@ export const inventoryMovementsQuerySchema = z.object({
   page: z.coerce.number().int().min(1).max(500).default(1),
   pageSize: z.coerce.number().int().min(1).max(50).default(15),
 });
+
+export const MEDIA_ALLOWED_FORMATS = ["jpg", "jpeg", "png", "webp", "avif"] as const;
+export const MEDIA_MAX_BYTES = 5 * 1024 * 1024;
+
+export const mediaListQuerySchema = z.object({
+  q: z.string().trim().max(120).optional(),
+  format: z.enum(["all", ...MEDIA_ALLOWED_FORMATS]).default("all"),
+  page: z.coerce.number().int().min(1).max(500).default(1),
+  pageSize: z.coerce.number().int().min(1).max(100).default(24),
+});
+
+export const mediaSignRequestSchema = z.object({
+  filename: z.string().trim().min(1, "Filename is required.").max(255).optional(),
+  mimeType: z.enum(["image/jpeg", "image/png", "image/webp", "image/avif"], {
+    message: "Only JPG, PNG, WebP, and AVIF images are allowed.",
+  }),
+  bytes: z
+    .number()
+    .int("File size must be a whole number of bytes.")
+    .min(1, "File cannot be empty.")
+    .max(MEDIA_MAX_BYTES, "Image exceeds the maximum allowed size of 5 MB."),
+});
+
+export const registerMediaAssetSchema = z.object({
+  providerPublicId: z.string().trim().min(1, "Provider public ID is required.").max(255),
+  version: z.coerce.number().int().positive("Invalid Cloudinary asset version."),
+  signature: z.string().trim().min(1, "Cloudinary signature is required.").max(128),
+  secureUrl: z.string().trim().url("Invalid secure URL.").max(512),
+  resourceType: z.literal("image", { message: "Only image assets are supported." }),
+  format: z.string().trim().min(1).max(16),
+  width: z.coerce.number().int().min(1).max(20_000),
+  height: z.coerce.number().int().min(1).max(20_000),
+  bytes: z.coerce.number().int().min(1).max(MEDIA_MAX_BYTES, "Image exceeds the maximum allowed size of 5 MB."),
+  altText: z
+    .string()
+    .trim()
+    .max(255, "Alt text must be 255 characters or fewer.")
+    .nullable()
+    .optional()
+    .transform((v) => (v === "" ? null : v)),
+});
+
+export const updateMediaAssetSchema = z.object({
+  altText: z
+    .string()
+    .trim()
+    .max(255, "Alt text must be 255 characters or fewer.")
+    .nullable()
+    .transform((v) => (v === "" ? null : v)),
+});

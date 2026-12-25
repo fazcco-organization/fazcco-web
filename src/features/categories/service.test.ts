@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { FazccoDb } from "@/lib/db";
-import { ConflictError, DatabaseUnavailableError, NotFoundError } from "@/lib/errors";
+import { ConflictError, DatabaseUnavailableError, NotFoundError, ValidationError } from "@/lib/errors";
 
 const mockRecordAdminAuditLog = vi.fn();
 
@@ -76,8 +76,12 @@ describe("categories service", () => {
       productCount: 0,
     };
 
-    const db = {
+    const tx = {
       insert: vi.fn(() => ({ values: vi.fn().mockResolvedValue(undefined) })),
+    };
+
+    const db = {
+      transaction: vi.fn(async (fn: (t: typeof tx) => Promise<unknown>) => fn(tx)),
       select: vi.fn(() => ({
         from: () => ({
           leftJoin: () => ({
@@ -98,20 +102,166 @@ describe("categories service", () => {
     expect(created.isActive).toBe(true);
     expect(mockRecordAdminAuditLog).toHaveBeenCalledWith(
       expect.objectContaining({ action: "category.create", entityType: "category" }),
-      db,
+      tx,
     );
   });
 
   it("rejects duplicate slug on create with ConflictError", async () => {
-    const db = {
+    const tx = {
       insert: vi.fn(() => ({
         values: vi.fn().mockRejectedValue(makeDuplicateError()),
       })),
+    };
+    const db = {
+      transaction: vi.fn(async (fn: (t: typeof tx) => Promise<unknown>) => fn(tx)),
     } as unknown as FazccoDb;
 
     await expect(createCategory({ name: "Daily essentials", slug: "daily-essentials" }, ACTOR, db)).rejects.toThrow(
       ConflictError,
     );
+  });
+
+  it("locks media asset via FOR UPDATE on category create/update, clears image, and rejects missing asset", async () => {
+    const now = new Date();
+    const forMock = vi.fn().mockResolvedValue([{ id: 77 }]);
+    const insertValuesMock = vi.fn().mockResolvedValue(undefined);
+    const txCreate = {
+      select: vi.fn(() => ({
+        from: () => ({
+          where: () => ({
+            limit: () => ({ for: forMock }),
+          }),
+        }),
+      })),
+      insert: vi.fn(() => ({ values: insertValuesMock })),
+    };
+    const dbCreate = {
+      transaction: vi.fn(async (fn: (t: typeof txCreate) => Promise<unknown>) => fn(txCreate)),
+      select: vi.fn(() => ({
+        from: () => ({
+          leftJoin: () => ({
+            leftJoin: () => ({
+              where: () => ({
+                groupBy: () => ({
+                  limit: () =>
+                    Promise.resolve([
+                      {
+                        id: 11,
+                        publicId: "01CATIMG",
+                        slug: "serums",
+                        name: "Serums",
+                        description: null,
+                        imageAssetPublicId: "01MEDIA77",
+                        imageUrl: "https://res.cloudinary.com/demo/image/upload/v1/fazcco/media/serum.jpg",
+                        sortOrder: 1,
+                        isActive: true,
+                        seoTitle: null,
+                        seoDescription: null,
+                        createdAt: now,
+                        updatedAt: now,
+                        productCount: 0,
+                      },
+                    ]),
+                }),
+              }),
+            }),
+          }),
+        }),
+      })),
+    } as unknown as FazccoDb;
+
+    const created = await createCategory({ name: "Serums", imageAssetId: "01MEDIA77" }, ACTOR, dbCreate);
+    expect(forMock).toHaveBeenCalledWith("update");
+    expect(insertValuesMock).toHaveBeenCalledWith(expect.objectContaining({ imageAssetId: 77 }));
+    expect(created.imageAssetId).toBe("01MEDIA77");
+
+    // Rejects invalid media asset
+    const missingForMock = vi.fn().mockResolvedValue([]);
+    const txMissing = {
+      select: vi.fn(() => ({
+        from: () => ({
+          where: () => ({
+            limit: () => ({ for: missingForMock }),
+          }),
+        }),
+      })),
+      insert: vi.fn(),
+    };
+    const dbMissing = {
+      transaction: vi.fn(async (fn: (t: typeof txMissing) => Promise<unknown>) => fn(txMissing)),
+    } as unknown as FazccoDb;
+
+    await expect(createCategory({ name: "Broken", imageAssetId: "01NOPE" }, ACTOR, dbMissing)).rejects.toThrow(
+      ValidationError,
+    );
+    expect(txMissing.insert).not.toHaveBeenCalled();
+
+    // Update clearing imageAssetId to null
+    const setMock = vi.fn(() => ({ where: vi.fn().mockResolvedValue(undefined) }));
+    const txClear = {
+      select: vi.fn(() => ({
+        from: () => ({
+          where: () => ({
+            limit: () =>
+              Promise.resolve([
+                {
+                  id: 11,
+                  publicId: "01CATIMG",
+                  slug: "serums",
+                  name: "Serums",
+                  description: null,
+                  imageAssetId: 77,
+                  sortOrder: 1,
+                  isActive: true,
+                  seoTitle: null,
+                  seoDescription: null,
+                  createdAt: now,
+                  updatedAt: now,
+                },
+              ]),
+          }),
+        }),
+      })),
+      update: vi.fn(() => ({ set: setMock })),
+    };
+    const dbClear = {
+      transaction: vi.fn(async (fn: (t: typeof txClear) => Promise<unknown>) => fn(txClear)),
+      select: vi.fn(() => ({
+        from: () => ({
+          leftJoin: () => ({
+            leftJoin: () => ({
+              where: () => ({
+                groupBy: () => ({
+                  limit: () =>
+                    Promise.resolve([
+                      {
+                        id: 11,
+                        publicId: "01CATIMG",
+                        slug: "serums",
+                        name: "Serums",
+                        description: null,
+                        imageAssetPublicId: null,
+                        imageUrl: null,
+                        sortOrder: 1,
+                        isActive: true,
+                        seoTitle: null,
+                        seoDescription: null,
+                        createdAt: now,
+                        updatedAt: now,
+                        productCount: 0,
+                      },
+                    ]),
+                }),
+              }),
+            }),
+          }),
+        }),
+      })),
+    } as unknown as FazccoDb;
+
+    const cleared = await updateCategory("01CATIMG", { imageAssetId: null }, ACTOR, dbClear);
+    expect(setMock).toHaveBeenCalledWith({ imageAssetId: null });
+    expect(cleared.imageAssetId).toBeNull();
   });
 
   it("updates category while preserving omitted fields and logs status changes", async () => {
@@ -140,22 +290,25 @@ describe("categories service", () => {
     };
 
     const setMock = vi.fn(() => ({ where: vi.fn().mockResolvedValue(undefined) }));
-    const db = {
+    const tx = {
       select: vi
         .fn()
-        .mockReturnValueOnce({ from: () => ({ where: () => ({ limit: () => Promise.resolve([existingRow]) }) }) })
-        .mockReturnValueOnce({
-          from: () => ({
+        .mockReturnValueOnce({ from: () => ({ where: () => ({ limit: () => Promise.resolve([existingRow]) }) }) }),
+      update: vi.fn(() => ({ set: setMock })),
+    };
+    const db = {
+      transaction: vi.fn(async (fn: (t: typeof tx) => Promise<unknown>) => fn(tx)),
+      select: vi.fn().mockReturnValueOnce({
+        from: () => ({
+          leftJoin: () => ({
             leftJoin: () => ({
-              leftJoin: () => ({
-                where: () => ({
-                  groupBy: () => ({ limit: () => Promise.resolve([updatedDtoRow]) }),
-                }),
+              where: () => ({
+                groupBy: () => ({ limit: () => Promise.resolve([updatedDtoRow]) }),
               }),
             }),
           }),
         }),
-      update: vi.fn(() => ({ set: setMock })),
+      }),
     } as unknown as FazccoDb;
 
     const updated = await updateCategory("01CAT1", { isActive: false }, ACTOR, db);
@@ -164,7 +317,7 @@ describe("categories service", () => {
     expect(setMock).toHaveBeenCalledWith({ isActive: false });
     expect(mockRecordAdminAuditLog).toHaveBeenCalledWith(
       expect.objectContaining({ action: "category.status_change" }),
-      db,
+      tx,
     );
   });
 

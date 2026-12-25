@@ -41,6 +41,10 @@ const envSchema = z.object({
   ORDER_RESERVATION_TTL_MINUTES: positiveInt(20, 5, 120),
 
   CRON_SECRET: z.string().trim().optional(),
+
+  CLOUDINARY_CLOUD_NAME: z.string().trim().optional(),
+  CLOUDINARY_API_KEY: z.string().trim().optional(),
+  CLOUDINARY_API_SECRET: z.string().trim().optional(),
 });
 
 export type ServerEnv = z.infer<typeof envSchema>;
