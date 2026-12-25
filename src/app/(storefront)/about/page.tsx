@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { LinkButton } from "@/components/ui/button";
 import Photo from "@/components/ui/photo";
 import { frameClass } from "@/components/layout/page-frame";
+import { EDITORIAL_IMAGES } from "@/lib/editorial-images";
 
 export const metadata: Metadata = { title: "About FAZCCO", description: "FAZCCO is about conscious simplicity: essentials for the steps you come back to every day.", alternates: { canonical: "/about" } };
 
@@ -18,7 +19,7 @@ export default function AboutPage() {
           </div>
           <LinkButton href="/products">Shop the collection</LinkButton>
         </div>
-        <Photo src="/images/open.webp" alt="Open FAZCCO moisturizer jar with its gold lid suspended above it" sizes="(min-width:768px) 50vw, 100vw" className="aspect-[1.12] w-full" imgClassName="object-[center_57%]" />
+        <Photo src={EDITORIAL_IMAGES.open} alt="Open FAZCCO moisturizer jar with its gold lid suspended above it" sizes="(min-width:768px) 50vw, 100vw" className="aspect-[1.12] w-full" imgClassName="object-[center_57%]" />
       </div>
     </div>
   );
