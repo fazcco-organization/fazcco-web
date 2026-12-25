@@ -128,3 +128,241 @@ export const productListQuerySchema = z.object({
   page: z.coerce.number().int().min(1).max(500).default(1),
   pageSize: z.coerce.number().int().min(1).max(48).default(12),
 });
+
+export function slugifyCategory(input: string): string {
+  return input
+    .trim()
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-+|-+$/g, "")
+    .slice(0, 120);
+}
+
+export const categorySlugSchema = z
+  .string()
+  .trim()
+  .toLowerCase()
+  .min(1, "Slug is required.")
+  .max(120, "Slug must be 120 characters or fewer.")
+  .regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/, "Slug may only contain lowercase letters, numbers, and hyphens.");
+
+export const categoryListQuerySchema = z.object({
+  q: z.string().trim().max(100).optional(),
+  status: z.enum(["all", "active", "inactive"]).default("all"),
+  page: z.coerce.number().int().min(1).max(500).default(1),
+  pageSize: z.coerce.number().int().min(1).max(100).default(25),
+});
+
+export const createCategorySchema = z.object({
+  name: z.string().trim().min(2, "Category name must be at least 2 characters.").max(120, "Category name is too long."),
+  slug: categorySlugSchema.optional().or(z.literal("")).transform((v) => v || undefined),
+  description: z.string().trim().max(2000).nullable().optional().transform((v) => (v === "" ? null : v)),
+  imageAssetId: z.string().trim().min(1).max(64).nullable().optional().transform((v) => (v === "" ? null : v)),
+  sortOrder: z.coerce.number().int().min(0, "Sort order must be 0 or greater.").max(99999).default(0),
+  isActive: z.boolean().default(true),
+  seoTitle: z.string().trim().max(160).nullable().optional().transform((v) => (v === "" ? null : v)),
+  seoDescription: z.string().trim().max(320).nullable().optional().transform((v) => (v === "" ? null : v)),
+});
+
+export const updateCategorySchema = z
+  .object({
+    name: z.string().trim().min(2, "Category name must be at least 2 characters.").max(120).optional(),
+    slug: categorySlugSchema.optional(),
+    description: z.string().trim().max(2000).nullable().optional().transform((v) => (v === "" ? null : v)),
+    imageAssetId: z.string().trim().min(1).max(64).nullable().optional().transform((v) => (v === "" ? null : v)),
+    sortOrder: z.coerce.number().int().min(0, "Sort order must be 0 or greater.").max(99999).optional(),
+    isActive: z.boolean().optional(),
+    seoTitle: z.string().trim().max(160).nullable().optional().transform((v) => (v === "" ? null : v)),
+    seoDescription: z.string().trim().max(320).nullable().optional().transform((v) => (v === "" ? null : v)),
+  })
+  .refine((data) => Object.values(data).some((v) => v !== undefined), {
+    message: "Provide at least one field to update.",
+  });
+
+export const reorderCategoriesSchema = z.object({
+  items: z
+    .array(
+      z.object({
+        publicId: z.string().trim().min(1).max(64),
+        sortOrder: z.number().int().min(0).max(99999),
+      }),
+    )
+    .min(1, "At least one category is required.")
+    .max(200),
+});
+
+export const PRODUCT_STATUS_VALUES = ["draft", "active", "archived"] as const;
+export const PACK_STYLE_VALUES = ["box", "creamBox", "sachet", "jar", "pump", "dropper"] as const;
+
+export const productSlugSchema = z
+  .string()
+  .trim()
+  .toLowerCase()
+  .min(1, "Slug is required.")
+  .max(160, "Slug must be 160 characters or fewer.")
+  .regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/, "Slug may only contain lowercase letters, numbers, and hyphens.");
+
+export const adminProductListQuerySchema = z.object({
+  q: z.string().trim().max(100).optional(),
+  status: z.enum(["all", "draft", "active", "archived"]).default("all"),
+  category: z.string().trim().max(64).optional(),
+  page: z.coerce.number().int().min(1).max(500).default(1),
+  pageSize: z.coerce.number().int().min(1).max(100).default(25),
+});
+
+export const adminVariantInputSchema = z
+  .object({
+    publicId: z.string().trim().min(1).max(64).optional(),
+    label: z.string().trim().min(1, "Variant label is required.").max(80, "Variant label is too long."),
+    sku: z
+      .string()
+      .trim()
+      .min(2, "SKU must be at least 2 characters.")
+      .max(80, "SKU must be 80 characters or fewer.")
+      .regex(/^[A-Za-z0-9_-]+$/, "SKU may only contain letters, numbers, hyphens, and underscores."),
+    pricePaise: z.number().int("Price must be a whole number of paise.").min(100, "Price must be at least ₹1.").max(100_000_000),
+    salePricePaise: z
+      .number()
+      .int("Sale price must be a whole number of paise.")
+      .min(100, "Sale price must be at least ₹1.")
+      .max(100_000_000)
+      .nullable()
+      .optional(),
+    sortOrder: z.coerce.number().int().min(0).max(99999).default(0),
+    isActive: z.boolean().default(true),
+  })
+  .refine((v) => v.salePricePaise == null || v.salePricePaise < v.pricePaise, {
+    message: "Sale price must be less than the regular price.",
+    path: ["salePricePaise"],
+  });
+
+export const adminProductImageInputSchema = z.object({
+  assetId: z.string().trim().min(1).max(64),
+  altText: z.string().trim().max(255).nullable().optional().transform((v) => (v === "" ? null : v)),
+  sortOrder: z.coerce.number().int().min(0).max(99999).default(0),
+});
+
+export const createProductSchema = z
+  .object({
+    name: z.string().trim().min(2, "Product name must be at least 2 characters.").max(180, "Product name is too long."),
+    slug: productSlugSchema.optional().or(z.literal("")).transform((v) => v || undefined),
+    stepLabel: z.string().trim().min(1, "Routine step is required.").max(64).default("Skincare"),
+    description: z.string().trim().min(10, "Description must be at least 10 characters.").max(10_000),
+    status: z.enum(PRODUCT_STATUS_VALUES).default("draft"),
+    isFeatured: z.boolean().default(false),
+    packStyle: z.enum(PACK_STYLE_VALUES).default("jar"),
+    tint: z.string().trim().regex(/^#[0-9a-fA-F]{6}$/, "Tint must be a 6-digit hex colour.").default("#e5d6bb"),
+    seoTitle: z.string().trim().max(160).nullable().optional().transform((v) => (v === "" ? null : v)),
+    seoDescription: z.string().trim().max(320).nullable().optional().transform((v) => (v === "" ? null : v)),
+    categoryIds: z.array(z.string().trim().min(1).max(64)).max(20).default([]),
+    primaryCategoryId: z.string().trim().min(1).max(64).nullable().optional(),
+    variants: z.array(adminVariantInputSchema).min(1, "At least one variant is required.").max(25),
+    images: z.array(adminProductImageInputSchema).max(12).default([]),
+  })
+  .superRefine((data, ctx) => {
+    const seenSkus = new Set<string>();
+    data.variants.forEach((v, idx) => {
+      const normalized = v.sku.toUpperCase();
+      if (seenSkus.has(normalized)) {
+        ctx.addIssue({
+          code: "custom",
+          message: `Duplicate SKU "${v.sku}" in variants.`,
+          path: ["variants", idx, "sku"],
+        });
+      }
+      seenSkus.add(normalized);
+    });
+
+    if (data.status === "active" && !data.variants.some((v) => v.isActive)) {
+      ctx.addIssue({
+        code: "custom",
+        message: "An active product must have at least one active variant.",
+        path: ["variants"],
+      });
+    }
+    if (data.status === "active" && data.categoryIds.length === 0) {
+      ctx.addIssue({
+        code: "custom",
+        message: "Assign at least one category before publishing a product as active.",
+        path: ["categoryIds"],
+      });
+    }
+  });
+
+export const updateProductSchema = z
+  .object({
+    name: z.string().trim().min(2, "Product name must be at least 2 characters.").max(180).optional(),
+    slug: productSlugSchema.optional(),
+    stepLabel: z.string().trim().min(1, "Routine step is required.").max(64).optional(),
+    description: z.string().trim().min(10, "Description must be at least 10 characters.").max(10_000).optional(),
+    status: z.enum(PRODUCT_STATUS_VALUES).optional(),
+    isFeatured: z.boolean().optional(),
+    packStyle: z.enum(PACK_STYLE_VALUES).optional(),
+    tint: z.string().trim().regex(/^#[0-9a-fA-F]{6}$/, "Tint must be a 6-digit hex colour.").optional(),
+    seoTitle: z.string().trim().max(160).nullable().optional().transform((v) => (v === "" ? null : v)),
+    seoDescription: z.string().trim().max(320).nullable().optional().transform((v) => (v === "" ? null : v)),
+    categoryIds: z.array(z.string().trim().min(1).max(64)).max(20).optional(),
+    primaryCategoryId: z.string().trim().min(1).max(64).nullable().optional(),
+    variants: z.array(adminVariantInputSchema).min(1, "At least one variant is required.").max(25).optional(),
+    images: z.array(adminProductImageInputSchema).max(12).optional(),
+  })
+  .refine((data) => Object.values(data).some((v) => v !== undefined), {
+    message: "Provide at least one field to update.",
+  })
+  .superRefine((data, ctx) => {
+    if (!data.variants) return;
+    const seenSkus = new Set<string>();
+    data.variants.forEach((v, idx) => {
+      const normalized = v.sku.toUpperCase();
+      if (seenSkus.has(normalized)) {
+        ctx.addIssue({
+          code: "custom",
+          message: `Duplicate SKU "${v.sku}" in variants.`,
+          path: ["variants", idx, "sku"],
+        });
+      }
+      seenSkus.add(normalized);
+    });
+  });
+
+export const adminInventoryListQuerySchema = z.object({
+  q: z.string().trim().max(100).optional(),
+  stockStatus: z.enum(["all", "in_stock", "low_stock", "out_of_stock"]).default("all"),
+  sort: z.enum(["updated_desc", "available_asc", "available_desc", "sku_asc"]).default("updated_desc"),
+  page: z.coerce.number().int().min(1).max(500).default(1),
+  pageSize: z.coerce.number().int().min(1).max(100).default(25),
+});
+
+export const INVENTORY_ADJUSTMENT_REASONS = [
+  "initial_stock",
+  "manual_increase",
+  "manual_decrease",
+  "manual_correction",
+] as const;
+
+export const adjustInventorySchema = z
+  .object({
+    mode: z.enum(["increase", "decrease", "set"]),
+    quantity: z.number().int("Quantity must be a whole number.").min(0, "Quantity cannot be negative.").max(1_000_000),
+    reason: z.enum(INVENTORY_ADJUSTMENT_REASONS),
+    note: z.string().trim().min(3, "A brief note (at least 3 characters) is required.").max(255, "Note is too long."),
+  })
+  .superRefine((data, ctx) => {
+    if ((data.mode === "increase" || data.mode === "decrease") && data.quantity < 1) {
+      ctx.addIssue({
+        code: "custom",
+        message: "Quantity must be at least 1 for increase or decrease.",
+        path: ["quantity"],
+      });
+    }
+  });
+
+export const updateInventoryThresholdSchema = z.object({
+  lowStockThreshold: z.number().int("Threshold must be a whole number.").min(0, "Threshold cannot be negative.").max(10_000),
+});
+
+export const inventoryMovementsQuerySchema = z.object({
+  reasonGroup: z.enum(["all", "manual", "orders"]).default("all"),
+  page: z.coerce.number().int().min(1).max(500).default(1),
+  pageSize: z.coerce.number().int().min(1).max(50).default(15),
+});
