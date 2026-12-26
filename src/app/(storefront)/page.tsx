@@ -1,5 +1,5 @@
-import Image from "next/image";
 import Link from "next/link";
+import { BrandWordmark } from "@/components/ui/brand-logo";
 import Butterfly from "@/components/ui/butterfly";
 import Icon from "@/components/ui/icon";
 import { buttonStyles } from "@/components/ui/button";
@@ -29,18 +29,11 @@ export default async function HomePage() {
     <div className="bg-[#eeece7] text-olive">
       <section aria-labelledby="hero-title" className="relative isolate aspect-[1.1] min-h-[285px] overflow-hidden bg-[#75523e] sm:aspect-[8/5]">
         <Photo src={EDITORIAL_IMAGES.eye} alt="" priority sizes="100vw" className="absolute inset-0 -z-20" imgClassName="object-[center_43%]" />
-        <h1 id="hero-title" className="absolute inset-x-[4%] bottom-[4%] sm:inset-x-[3.5%] sm:bottom-[3.5%]">
-          <span className="sr-only">FAZCCO</span>
-          <Image
-            src="/images/fazcco-wordmark-light.png"
-            alt=""
-            aria-hidden="true"
-            width={561}
-            height={103}
-            priority
-            sizes="93vw"
-            className="block h-auto w-full drop-shadow-[0_4px_24px_rgba(32,18,10,0.45)]"
-          />
+        <h1
+          id="hero-title"
+          className="absolute inset-x-[4%] bottom-[4%] text-center font-brand text-[clamp(3.5rem,18.2vw,16.5rem)] font-semibold uppercase leading-[0.82] tracking-[0.02em] text-[#fffaf0] drop-shadow-[0_4px_24px_rgba(32,18,10,0.45)] select-none sm:inset-x-[3.5%] sm:bottom-[3.5%]"
+        >
+          FAZCCO
         </h1>
       </section>
 
@@ -48,7 +41,7 @@ export default async function HomePage() {
         <div className="relative z-[1] sm:pr-3">
           <h2 className={`${heading} max-w-[12ch]`}>A new philosophy of everyday skin care</h2>
           <div className={`mb-5 mt-5 max-w-[35ch] space-y-2 ${copy}`}>
-            <p>FAZCCO is about conscious simplicity: a collection of essentials for the steps you come back to every day.</p>
+            <p><BrandWordmark /> is about conscious simplicity: a collection of essentials for the steps you come back to every day.</p>
             <p>Build a routine that fits your skin and the time you have.</p>
           </div>
           <Link href="/#routine" className={buttonStyles.pill}>Discover the ritual</Link>

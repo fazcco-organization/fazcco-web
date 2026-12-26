@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 import { frameClass } from "@/components/layout/page-frame";
 
-export default function AuthCard({ eyebrow, title, intro, children, footer }: { eyebrow: string; title: string; intro?: string; children: ReactNode; footer?: ReactNode }) {
+export default function AuthCard({ eyebrow, title, intro, children, footer }: { eyebrow: ReactNode; title: string; intro?: string; children: ReactNode; footer?: ReactNode }) {
   return (
     <div className="bg-linen">
       <div className={`${frameClass} py-12 sm:py-20`}>

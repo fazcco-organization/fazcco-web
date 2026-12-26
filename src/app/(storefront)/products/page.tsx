@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import CatalogView from "@/features/products/components/catalog-view";
 import { PageFrame } from "@/components/layout/page-frame";
+import { BrandWordmark } from "@/components/ui/brand-logo";
 
 export const metadata: Metadata = {
   title: "Skincare essentials",
@@ -15,7 +16,7 @@ export default async function ProductsPage({ searchParams }: { searchParams: SP 
   const page = Math.max(1, Number.parseInt(sp.page ?? "1", 10) || 1);
   return (
     <div className="bg-linen">
-      <PageFrame eyebrow="The FAZCCO collection" title="Skincare essentials">
+      <PageFrame eyebrow={<>The <BrandWordmark /> collection</>} title="Skincare essentials">
         <CatalogView categorySlug={sp.category} page={page} basePath="/products" />
       </PageFrame>
     </div>

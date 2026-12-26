@@ -1,7 +1,8 @@
 import { NextResponse } from "next/server";
 import { computeCheckoutQuote, getAuthoritativeCart } from "@/features/cart/service";
 import { assertSameOrigin } from "@/lib/auth/csrf";
-import { handleApiError, parseJsonBody, resolveCartOwner } from "@/lib/http";
+import { enforceRateLimit } from "@/lib/auth/rate-limit";
+import { getRequestMeta, handleApiError, parseJsonBody, resolveCartOwner } from "@/lib/http";
 import { checkoutQuoteSchema } from "@/lib/validation/schemas";
 
 export async function POST(req: Request) {
@@ -9,6 +10,14 @@ export async function POST(req: Request) {
     assertSameOrigin(req);
     const body = await parseJsonBody(req, checkoutQuoteSchema);
     const { owner, userId } = await resolveCartOwner({ createGuestIfMissing: false });
+    const meta = getRequestMeta(req);
+
+    await enforceRateLimit({
+      scope: "checkout_quote",
+      identifier: userId ? `u:${userId}` : `ip:${meta.ip ?? "anon"}`,
+      maxRequests: 60,
+      windowMs: 5 * 60_000,
+    });
 
     let items = body.items;
     let couponCode = body.couponCode;

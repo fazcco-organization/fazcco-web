@@ -1,5 +1,5 @@
 import { and, eq, gt, isNull } from "drizzle-orm";
-import { getDb, isDuplicateKeyError, withTransaction, type FazccoDb } from "@/lib/db";
+import { classifyDbError, getDb, isDatabaseConfigured, isDuplicateKeyError, withTransaction, type FazccoDb } from "@/lib/db";
 import { customerSessions, passwordResets, users } from "@/lib/db/schema";
 import { getServerEnv } from "@/lib/env";
 import { AuthenticationError, ConflictError, ValidationError } from "@/lib/errors";
@@ -155,6 +155,17 @@ export async function getCustomerFromSessionToken(rawToken: string | null | unde
 export async function getCurrentCustomer(db: FazccoDb = getDb()): Promise<AuthenticatedCustomer | null> {
   const token = await getCustomerSessionCookie();
   return getCustomerFromSessionToken(token, db);
+}
+
+/** Safe Server-Component helper: returns null instead of throwing when DB is unconfigured/unavailable. */
+export async function getOptionalCustomer(): Promise<AuthenticatedCustomer | null> {
+  if (!isDatabaseConfigured()) return null;
+  try {
+    return await getCurrentCustomer();
+  } catch (err) {
+    if (classifyDbError(err) === "unavailable") return null;
+    throw err;
+  }
 }
 
 export async function requireCustomer(db: FazccoDb = getDb()): Promise<AuthenticatedCustomer> {

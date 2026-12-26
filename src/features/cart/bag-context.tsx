@@ -27,10 +27,10 @@ type Action =
   | { type: "setQuantity"; variantId: string; quantity: number }
   | { type: "clear" };
 
-const STORAGE_KEY = "fazcco.bag.v1";
+export const BAG_STORAGE_KEY = "fazcco.bag.v1";
 const clamp = (n: number) => Math.max(0, Math.min(MAX_LINE_QUANTITY, Math.floor(n)));
 
-function reducer(state: State, action: Action): State {
+export function bagReducer(state: State, action: Action): State {
   switch (action.type) {
     case "hydrate":
       return { lines: action.lines, hydrated: true };
@@ -51,7 +51,7 @@ function reducer(state: State, action: Action): State {
   }
 }
 
-function parseStored(raw: string | null): BagLine[] {
+export function parseStoredBag(raw: string | null): BagLine[] {
   if (!raw) return [];
   try {
     const data: unknown = JSON.parse(raw);
@@ -82,14 +82,14 @@ type BagContextValue = {
 const BagContext = createContext<BagContextValue | null>(null);
 
 export function BagProvider({ children }: { children: ReactNode }) {
-  const [state, dispatch] = useReducer(reducer, { lines: [], hydrated: false });
+  const [state, dispatch] = useReducer(bagReducer, { lines: [], hydrated: false });
   const [drawerOpen, setDrawerOpen] = useState(false);
   const skipFirstWrite = useRef(true);
 
   useEffect(() => {
-    dispatch({ type: "hydrate", lines: parseStored(window.localStorage.getItem(STORAGE_KEY)) });
+    dispatch({ type: "hydrate", lines: parseStoredBag(window.localStorage.getItem(BAG_STORAGE_KEY)) });
     const onStorage = (e: StorageEvent) => {
-      if (e.key === STORAGE_KEY) dispatch({ type: "hydrate", lines: parseStored(e.newValue) });
+      if (e.key === BAG_STORAGE_KEY) dispatch({ type: "hydrate", lines: parseStoredBag(e.newValue) });
     };
     window.addEventListener("storage", onStorage);
     return () => window.removeEventListener("storage", onStorage);
@@ -102,7 +102,7 @@ export function BagProvider({ children }: { children: ReactNode }) {
       return;
     }
     try {
-      window.localStorage.setItem(STORAGE_KEY, JSON.stringify(state.lines));
+      window.localStorage.setItem(BAG_STORAGE_KEY, JSON.stringify(state.lines));
     } catch {
       /* storage unavailable (private mode / quota): bag still works for this session */
     }

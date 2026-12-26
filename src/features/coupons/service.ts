@@ -1,6 +1,6 @@
 import { and, eq, sql } from "drizzle-orm";
 import { getDb, type DbExecutor } from "@/lib/db";
-import { coupons, couponUsage } from "@/lib/db/schema";
+import { coupons, couponUsage, orders } from "@/lib/db/schema";
 import { ValidationError } from "@/lib/errors";
 
 export type CouponRule = {
@@ -110,12 +110,47 @@ export async function validateCouponForCheckout(
   return evaluateCouponRule(coupon, params.subtotalPaise, { now: params.now, userUsageCount });
 }
 
-/** Atomically increments coupon.usedCount inside a checkout transaction, preventing limit race conditions. */
+/**
+ * Atomically claims coupon usage inside a checkout transaction:
+ * - Locks the coupon row (`FOR UPDATE`) to serialize concurrent claims on the same coupon
+ * - Enforces `perUserLimit` (by `userId` or normalized `guestEmail`) inside the transaction
+ * - Conditionally increments `usedCount` only while `usedCount < usageLimit`
+ * - Inserts the `coupon_usage` row (enforcing 1 usage per order via `uq_coupon_usage_order_id`)
+ */
 export async function claimCouponUsageInTx(
   tx: DbExecutor,
   params: { couponId: number; orderId: number; userId: number | null; guestEmail: string; discountPaise: number },
 ): Promise<void> {
   const now = new Date();
+  const normalizedEmail = params.guestEmail.trim().toLowerCase();
+
+  const couponQuery = tx.select().from(coupons).where(eq(coupons.id, params.couponId)).limit(1);
+  const couponRows = await (typeof (couponQuery as { for?: unknown }).for === "function"
+    ? (couponQuery as unknown as { for: (mode: "update") => Promise<(typeof coupons.$inferSelect)[]> }).for("update")
+    : couponQuery);
+  const coupon = couponRows[0];
+
+  if (!coupon) {
+    throw new ValidationError("Invalid coupon code.");
+  }
+
+  if (coupon.perUserLimit !== null) {
+    const usageCountRows = params.userId
+      ? await tx
+          .select({ count: sql<number>`COUNT(*)` })
+          .from(couponUsage)
+          .where(and(eq(couponUsage.couponId, params.couponId), eq(couponUsage.userId, params.userId)))
+      : await tx
+          .select({ count: sql<number>`COUNT(*)` })
+          .from(couponUsage)
+          .where(and(eq(couponUsage.couponId, params.couponId), eq(couponUsage.guestEmail, normalizedEmail)));
+
+    const usedByCustomer = Number(usageCountRows[0]?.count ?? 0);
+    if (usedByCustomer >= coupon.perUserLimit) {
+      throw new ValidationError("You have already used this coupon code the maximum number of times.");
+    }
+  }
+
   const [result] = await tx
     .update(coupons)
     .set({ usedCount: sql`${coupons.usedCount} + 1`, updatedAt: now })
@@ -129,7 +164,52 @@ export async function claimCouponUsageInTx(
     couponId: params.couponId,
     orderId: params.orderId,
     userId: params.userId,
-    guestEmail: params.guestEmail.trim().toLowerCase(),
+    guestEmail: normalizedEmail,
     discountPaise: params.discountPaise,
   });
+}
+
+/**
+ * Idempotently releases a coupon usage record for an unpaid, cancelled, or expired order
+ * inside an active transaction, decrementing `coupons.usedCount` at most once and never below 0.
+ * Never releases coupon usage for an order whose `paymentStatus` is `"paid"`.
+ */
+export async function releaseCouponUsageInTx(tx: DbExecutor, orderId: number): Promise<boolean> {
+  const orderRows = await tx
+    .select({ id: orders.id, paymentStatus: orders.paymentStatus })
+    .from(orders)
+    .where(eq(orders.id, orderId))
+    .limit(1);
+  const order = orderRows[0];
+  if (order && order.paymentStatus === "paid") {
+    return false;
+  }
+
+  const usageRows = await tx
+    .select({ id: couponUsage.id, couponId: couponUsage.couponId })
+    .from(couponUsage)
+    .where(eq(couponUsage.orderId, orderId))
+    .limit(1);
+  const usage = usageRows[0];
+  if (!usage) {
+    return false;
+  }
+
+  const [delResult] = await tx
+    .delete(couponUsage)
+    .where(and(eq(couponUsage.id, usage.id), eq(couponUsage.orderId, orderId)));
+
+  if (delResult.affectedRows !== 1) {
+    return false;
+  }
+
+  await tx
+    .update(coupons)
+    .set({
+      usedCount: sql`GREATEST(0, CAST(${coupons.usedCount} AS SIGNED) - 1)`,
+      updatedAt: new Date(),
+    })
+    .where(eq(coupons.id, usage.couponId));
+
+  return true;
 }

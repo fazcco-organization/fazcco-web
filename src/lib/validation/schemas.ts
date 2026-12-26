@@ -14,11 +14,39 @@ export const phoneSchema = z
   .trim()
   .regex(/^[0-9+\s-]{10,15}$/, "Please enter a valid 10-digit mobile number.");
 
-export const registerSchema = z.object({
+export const registerSchema = z
+  .object({
+    name: z.string().trim().min(2, "Name must be at least 2 characters.").max(120),
+    email: emailSchema,
+    password: passwordSchema,
+    confirmPassword: z.string().optional(),
+    phone: phoneSchema.optional().or(z.literal("")).transform((v) => v || undefined),
+  })
+  .refine((data) => data.confirmPassword === undefined || data.confirmPassword === data.password, {
+    message: "Passwords do not match.",
+    path: ["confirmPassword"],
+  });
+
+export const updateProfileSchema = z.object({
   name: z.string().trim().min(2, "Name must be at least 2 characters.").max(120),
-  email: emailSchema,
-  password: passwordSchema,
   phone: phoneSchema.optional().or(z.literal("")).transform((v) => v || undefined),
+});
+
+export const customerAddressSchema = z.object({
+  label: z.string().trim().max(64).optional().or(z.literal("")).transform((v) => v || undefined),
+  fullName: z.string().trim().min(2, "Full name is required.").max(120),
+  phone: phoneSchema,
+  line1: z.string().trim().min(3, "Address line 1 is required.").max(255),
+  line2: z.string().trim().max(255).optional().or(z.literal("")).transform((v) => v || undefined),
+  city: z.string().trim().min(2, "City is required.").max(100),
+  district: z.string().trim().min(2, "District is required.").max(100),
+  stateCode: z
+    .string()
+    .trim()
+    .toUpperCase()
+    .refine((code) => VALID_STATE_CODES.has(code), "Please select a valid Indian state."),
+  pincode: z.string().trim().regex(/^[1-9][0-9]{5}$/, "Please enter a valid 6-digit PIN code."),
+  isDefault: z.boolean().optional().default(false),
 });
 
 export const loginSchema = z.object({
@@ -28,6 +56,14 @@ export const loginSchema = z.object({
 
 export const forgotPasswordSchema = z.object({
   email: emailSchema,
+});
+
+export const contactFormSchema = z.object({
+  fullName: z.string().trim().min(2, "Full name must be at least 2 characters.").max(120, "Full name is too long."),
+  email: emailSchema,
+  phone: phoneSchema.optional().or(z.literal("")).transform((v) => v || undefined),
+  subject: z.string().trim().min(3, "Subject must be at least 3 characters.").max(160, "Subject is too long."),
+  message: z.string().trim().min(10, "Message must be at least 10 characters.").max(2000, "Message must be 2000 characters or fewer."),
 });
 
 export const resetPasswordSchema = z.object({
@@ -468,3 +504,240 @@ export const verifyRazorpayPaymentSchema = z.object({
   razorpayPaymentId: z.string().trim().min(4).max(128),
   razorpaySignature: z.string().trim().min(16).max(256),
 });
+
+export const shippingStateCodeSchema = z
+  .string()
+  .trim()
+  .toUpperCase()
+  .refine((code) => VALID_STATE_CODES.has(code), "Please select a valid Indian state or union territory.");
+
+export const adminShippingListQuerySchema = z.object({
+  q: z.string().trim().max(80, "Search query must be 80 characters or fewer.").optional(),
+  status: z.enum(["all", "active", "inactive", "unconfigured"]).default("all"),
+});
+
+const shippingChargePaiseSchema = z
+  .number({ message: "Shipping charge must be a number." })
+  .int("Shipping charge must be a whole number of paise.")
+  .min(0, "Shipping charge cannot be negative.")
+  .max(10_000_000, "Shipping charge cannot exceed ₹1,00,000.");
+
+const freeOverPaiseSchema = z
+  .number({ message: "Free shipping threshold must be a number." })
+  .int("Free shipping threshold must be a whole number of paise.")
+  .min(0, "Free shipping threshold cannot be negative.")
+  .max(100_000_000, "Free shipping threshold cannot exceed ₹10,00,000.");
+
+const estimatedDaysSchema = z
+  .number({ message: "Estimated days must be a number." })
+  .int("Estimated days must be a whole number.")
+  .min(1, "Estimated days must be at least 1.")
+  .max(60, "Estimated days must be 60 or fewer.");
+
+export const upsertShippingRuleSchema = z
+  .object({
+    chargePaise: shippingChargePaiseSchema,
+    freeOverPaise: freeOverPaiseSchema.nullable().optional().default(null),
+    estimatedDaysMin: estimatedDaysSchema.nullable().optional().default(null),
+    estimatedDaysMax: estimatedDaysSchema.nullable().optional().default(null),
+    isActive: z.boolean().optional().default(true),
+  })
+  .superRefine((data, ctx) => {
+    if (data.estimatedDaysMin !== null && data.estimatedDaysMax !== null && data.estimatedDaysMin > data.estimatedDaysMax) {
+      ctx.addIssue({
+        code: "custom",
+        message: "Minimum delivery days cannot exceed maximum delivery days.",
+        path: ["estimatedDaysMax"],
+      });
+    }
+  });
+
+export const patchShippingRuleSchema = z
+  .object({
+    chargePaise: shippingChargePaiseSchema.optional(),
+    freeOverPaise: freeOverPaiseSchema.nullable().optional(),
+    estimatedDaysMin: estimatedDaysSchema.nullable().optional(),
+    estimatedDaysMax: estimatedDaysSchema.nullable().optional(),
+    isActive: z.boolean().optional(),
+  })
+  .refine(
+    (data) =>
+      data.chargePaise !== undefined ||
+      data.freeOverPaise !== undefined ||
+      data.estimatedDaysMin !== undefined ||
+      data.estimatedDaysMax !== undefined ||
+      data.isActive !== undefined,
+    { message: "At least one field must be provided to update." },
+  )
+  .superRefine((data, ctx) => {
+    if (
+      data.estimatedDaysMin !== undefined &&
+      data.estimatedDaysMax !== undefined &&
+      data.estimatedDaysMin !== null &&
+      data.estimatedDaysMax !== null &&
+      data.estimatedDaysMin > data.estimatedDaysMax
+    ) {
+      ctx.addIssue({
+        code: "custom",
+        message: "Minimum delivery days cannot exceed maximum delivery days.",
+        path: ["estimatedDaysMax"],
+      });
+    }
+  });
+
+export const couponPublicIdSchema = z
+  .string()
+  .trim()
+  .min(10, "Invalid coupon identifier.")
+  .max(26, "Invalid coupon identifier.")
+  .regex(/^[A-Za-z0-9]+$/, "Invalid coupon identifier.");
+
+export const adminCouponListQuerySchema = z.object({
+  q: z.string().trim().max(80, "Search query must be 80 characters or fewer.").optional(),
+  status: z.enum(["all", "active", "inactive", "scheduled", "expired"]).default("all"),
+  page: z.coerce.number().int().min(1).max(500).default(1),
+  pageSize: z.coerce.number().int().min(1).max(100).default(20),
+});
+
+const couponCodeSchema = z
+  .string()
+  .trim()
+  .min(2, "Coupon code must be at least 2 characters.")
+  .max(64, "Coupon code must be 64 characters or fewer.")
+  .transform((v) => v.toUpperCase())
+  .refine((v) => /^[A-Z0-9_-]+$/.test(v), "Coupon code can only contain letters, numbers, hyphens, and underscores.");
+
+const couponDescriptionSchema = z
+  .string()
+  .trim()
+  .max(255, "Description must be 255 characters or fewer.")
+  .nullable()
+  .optional()
+  .transform((v) => (v === "" || v === undefined ? null : v));
+
+const couponDateTimeSchema = z
+  .string()
+  .trim()
+  .refine((v) => !Number.isNaN(Date.parse(v)), "Invalid date/time format.")
+  .nullable()
+  .optional()
+  .transform((v) => (v === "" || v === undefined ? null : v));
+
+const paiseNonNegSchema = z
+  .number({ message: "Amount must be a number." })
+  .int("Amount must be a whole number of paise.")
+  .min(0, "Amount cannot be negative.")
+  .max(100_000_000, "Amount cannot exceed ₹10,00,000.");
+
+const positiveLimitSchema = z
+  .number({ message: "Limit must be a number." })
+  .int("Limit must be a whole number.")
+  .min(1, "Limit must be at least 1.")
+  .max(1_000_000, "Limit cannot exceed 1,000,000.");
+
+export const createAdminCouponSchema = z
+  .object({
+    code: couponCodeSchema,
+    description: couponDescriptionSchema,
+    discountType: z.enum(["percentage", "fixed"]),
+    discountValue: z
+      .number({ message: "Discount value must be a number." })
+      .int("Discount value must be a whole number.")
+      .min(1, "Discount value must be at least 1."),
+    maxDiscountPaise: paiseNonNegSchema.nullable().optional().default(null),
+    minOrderPaise: paiseNonNegSchema.optional().default(0),
+    usageLimit: positiveLimitSchema.nullable().optional().default(null),
+    perUserLimit: positiveLimitSchema.nullable().optional().default(null),
+    startsAt: couponDateTimeSchema,
+    expiresAt: couponDateTimeSchema,
+    isActive: z.boolean().optional().default(true),
+  })
+  .superRefine((data, ctx) => {
+    if (data.discountType === "percentage" && (data.discountValue < 1 || data.discountValue > 100)) {
+      ctx.addIssue({
+        code: "custom",
+        message: "Percentage discount must be between 1 and 100.",
+        path: ["discountValue"],
+      });
+    }
+    if (data.discountType === "fixed" && data.discountValue > 100_000_000) {
+      ctx.addIssue({
+        code: "custom",
+        message: "Fixed discount cannot exceed ₹10,00,000.",
+        path: ["discountValue"],
+      });
+    }
+    if (data.startsAt && data.expiresAt && new Date(data.startsAt).getTime() >= new Date(data.expiresAt).getTime()) {
+      ctx.addIssue({
+        code: "custom",
+        message: "Start date must be earlier than expiry date.",
+        path: ["expiresAt"],
+      });
+    }
+  });
+
+export const patchAdminCouponSchema = z
+  .object({
+    code: couponCodeSchema.optional(),
+    description: z
+      .string()
+      .trim()
+      .max(255, "Description must be 255 characters or fewer.")
+      .nullable()
+      .optional()
+      .transform((v) => (v === "" ? null : v)),
+    discountType: z.enum(["percentage", "fixed"]).optional(),
+    discountValue: z
+      .number({ message: "Discount value must be a number." })
+      .int("Discount value must be a whole number.")
+      .min(1, "Discount value must be at least 1.")
+      .optional(),
+    maxDiscountPaise: paiseNonNegSchema.nullable().optional(),
+    minOrderPaise: paiseNonNegSchema.optional(),
+    usageLimit: positiveLimitSchema.nullable().optional(),
+    perUserLimit: positiveLimitSchema.nullable().optional(),
+    startsAt: z
+      .string()
+      .trim()
+      .refine((v) => !Number.isNaN(Date.parse(v)), "Invalid date/time format.")
+      .nullable()
+      .optional(),
+    expiresAt: z
+      .string()
+      .trim()
+      .refine((v) => !Number.isNaN(Date.parse(v)), "Invalid date/time format.")
+      .nullable()
+      .optional(),
+    isActive: z.boolean().optional(),
+  })
+  .refine(
+    (data) =>
+      data.code !== undefined ||
+      data.description !== undefined ||
+      data.discountType !== undefined ||
+      data.discountValue !== undefined ||
+      data.maxDiscountPaise !== undefined ||
+      data.minOrderPaise !== undefined ||
+      data.usageLimit !== undefined ||
+      data.perUserLimit !== undefined ||
+      data.startsAt !== undefined ||
+      data.expiresAt !== undefined ||
+      data.isActive !== undefined,
+    { message: "At least one field must be provided to update." },
+  )
+  .superRefine((data, ctx) => {
+    if (data.discountType === "percentage" && data.discountValue !== undefined && (data.discountValue < 1 || data.discountValue > 100)) {
+      ctx.addIssue({
+        code: "custom",
+        message: "Percentage discount must be between 1 and 100.",
+        path: ["discountValue"],
+      });
+    }
+    if (data.startsAt && data.expiresAt && new Date(data.startsAt).getTime() >= new Date(data.expiresAt).getTime()) {
+      ctx.addIssue({
+        code: "custom",
+        message: "Start date must be earlier than expiry date.",
+        path: ["expiresAt"],
+      });
+    }
+  });

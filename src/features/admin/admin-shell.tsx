@@ -4,6 +4,7 @@ import { useRouter } from "next/navigation";
 import { useState, type ReactNode } from "react";
 import Badge from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import Butterfly from "@/components/ui/butterfly";
 import Icon from "@/components/ui/icon";
 import AdminNav from "./admin-nav";
 import type { SafeAdminDto } from "./types";
@@ -48,7 +49,8 @@ export default function AdminShell({ admin, children }: { admin: SafeAdminDto; c
             >
               <Icon name="menu" />
             </button>
-            <span className="truncate text-xs font-semibold uppercase tracking-[.2em] text-olive">
+            <Butterfly className="w-6 lg:hidden" />
+            <span className="hidden truncate text-xs font-semibold uppercase tracking-[.2em] text-olive sm:inline">
               Admin Console
             </span>
           </div>
@@ -58,14 +60,14 @@ export default function AdminShell({ admin, children }: { admin: SafeAdminDto; c
               <p className="truncate text-sm font-semibold leading-tight">{admin.name}</p>
               <p className="truncate text-xs text-ink/70">{admin.email}</p>
             </div>
-            <Badge tone="stone" className="hidden md:inline-flex">
+            <Badge tone="stone" className="max-md:hidden whitespace-nowrap">
               {formatRoleLabel(admin.roleSlug)}
             </Badge>
             <Button
               variant="outline"
               onClick={handleLogout}
               disabled={signingOut}
-              className="min-h-11 px-4 py-2 text-xs sm:text-sm"
+              className="min-h-11 shrink-0 whitespace-nowrap px-4 py-2 text-xs sm:text-sm"
             >
               {signingOut ? "Signing out…" : "Sign out"}
             </Button>

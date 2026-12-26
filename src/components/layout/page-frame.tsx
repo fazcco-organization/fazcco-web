@@ -3,7 +3,7 @@ import type { ReactNode } from "react";
 export const frameClass = "mx-auto w-full max-w-[1440px] px-5 sm:px-10 lg:px-[6%]";
 
 /** Standard inner-page frame: eyebrow + display H1 + content, as in the original catalog page. */
-export function PageFrame({ eyebrow, title, children, narrow = false, intro }: { eyebrow?: string; title: string; children?: ReactNode; narrow?: boolean; intro?: ReactNode }) {
+export function PageFrame({ eyebrow, title, children, narrow = false, intro }: { eyebrow?: ReactNode; title: string; children?: ReactNode; narrow?: boolean; intro?: ReactNode }) {
   return (
     <div className={`${frameClass} py-12 sm:py-20`}>
       <div className={narrow ? "mx-auto max-w-3xl" : undefined}>
