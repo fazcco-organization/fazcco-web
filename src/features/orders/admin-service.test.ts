@@ -4,11 +4,16 @@ import { adminUsers, inventoryReservations, orderAddresses, orderItems, orders, 
 
 const mockCommitOrderReservationsInTx = vi.fn();
 const mockReleaseOrderReservationsInTx = vi.fn();
+const mockReleaseCouponUsageInTx = vi.fn();
 const mockRecordAdminAuditLogInTx = vi.fn();
 
 vi.mock("@/features/inventory/service", () => ({
   commitOrderReservationsInTx: (...args: unknown[]) => mockCommitOrderReservationsInTx(...args),
   releaseOrderReservationsInTx: (...args: unknown[]) => mockReleaseOrderReservationsInTx(...args),
+}));
+
+vi.mock("@/features/coupons/service", () => ({
+  releaseCouponUsageInTx: (...args: unknown[]) => mockReleaseCouponUsageInTx(...args),
 }));
 
 vi.mock("@/features/admin/audit", () => ({

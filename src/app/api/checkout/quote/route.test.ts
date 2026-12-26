@@ -6,6 +6,11 @@ import { ValidationError } from "@/lib/errors";
 const mockResolveCartOwner = vi.fn();
 const mockGetAuthoritativeCart = vi.fn();
 const mockComputeCheckoutQuote = vi.fn();
+const mockEnforceRateLimit = vi.fn();
+
+vi.mock("@/lib/auth/rate-limit", () => ({
+  enforceRateLimit: (...args: unknown[]) => mockEnforceRateLimit(...args),
+}));
 
 vi.mock("@/lib/http", async () => {
   const actual = await vi.importActual<typeof import("@/lib/http")>("@/lib/http");

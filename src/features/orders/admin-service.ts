@@ -1,6 +1,7 @@
 import "server-only";
 import { and, asc, desc, eq, gte, inArray, like, lte, or, sql, type SQL } from "drizzle-orm";
 import { recordAdminAuditLogInTx } from "@/features/admin/audit";
+import { releaseCouponUsageInTx } from "@/features/coupons/service";
 import { commitOrderReservationsInTx, releaseOrderReservationsInTx } from "@/features/inventory/service";
 import { classifyDbError, getDb, withTransaction, type FazccoDb } from "@/lib/db";
 import {
@@ -526,6 +527,10 @@ export async function transitionAdminOrderStatus(
 
       if (upd.affectedRows !== 1) {
         throw new ConflictError("Order status or payment status changed concurrently. Refresh and try again.");
+      }
+
+      if (order.status === "pending_payment" && input.toStatus === "cancelled" && order.paymentStatus !== "paid") {
+        await releaseCouponUsageInTx(tx, order.id);
       }
 
       await tx.insert(orderStatusHistory).values({

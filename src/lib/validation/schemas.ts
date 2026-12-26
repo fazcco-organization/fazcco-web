@@ -584,3 +584,160 @@ export const patchShippingRuleSchema = z
       });
     }
   });
+
+export const couponPublicIdSchema = z
+  .string()
+  .trim()
+  .min(10, "Invalid coupon identifier.")
+  .max(26, "Invalid coupon identifier.")
+  .regex(/^[A-Za-z0-9]+$/, "Invalid coupon identifier.");
+
+export const adminCouponListQuerySchema = z.object({
+  q: z.string().trim().max(80, "Search query must be 80 characters or fewer.").optional(),
+  status: z.enum(["all", "active", "inactive", "scheduled", "expired"]).default("all"),
+  page: z.coerce.number().int().min(1).max(500).default(1),
+  pageSize: z.coerce.number().int().min(1).max(100).default(20),
+});
+
+const couponCodeSchema = z
+  .string()
+  .trim()
+  .min(2, "Coupon code must be at least 2 characters.")
+  .max(64, "Coupon code must be 64 characters or fewer.")
+  .transform((v) => v.toUpperCase())
+  .refine((v) => /^[A-Z0-9_-]+$/.test(v), "Coupon code can only contain letters, numbers, hyphens, and underscores.");
+
+const couponDescriptionSchema = z
+  .string()
+  .trim()
+  .max(255, "Description must be 255 characters or fewer.")
+  .nullable()
+  .optional()
+  .transform((v) => (v === "" || v === undefined ? null : v));
+
+const couponDateTimeSchema = z
+  .string()
+  .trim()
+  .refine((v) => !Number.isNaN(Date.parse(v)), "Invalid date/time format.")
+  .nullable()
+  .optional()
+  .transform((v) => (v === "" || v === undefined ? null : v));
+
+const paiseNonNegSchema = z
+  .number({ message: "Amount must be a number." })
+  .int("Amount must be a whole number of paise.")
+  .min(0, "Amount cannot be negative.")
+  .max(100_000_000, "Amount cannot exceed ₹10,00,000.");
+
+const positiveLimitSchema = z
+  .number({ message: "Limit must be a number." })
+  .int("Limit must be a whole number.")
+  .min(1, "Limit must be at least 1.")
+  .max(1_000_000, "Limit cannot exceed 1,000,000.");
+
+export const createAdminCouponSchema = z
+  .object({
+    code: couponCodeSchema,
+    description: couponDescriptionSchema,
+    discountType: z.enum(["percentage", "fixed"]),
+    discountValue: z
+      .number({ message: "Discount value must be a number." })
+      .int("Discount value must be a whole number.")
+      .min(1, "Discount value must be at least 1."),
+    maxDiscountPaise: paiseNonNegSchema.nullable().optional().default(null),
+    minOrderPaise: paiseNonNegSchema.optional().default(0),
+    usageLimit: positiveLimitSchema.nullable().optional().default(null),
+    perUserLimit: positiveLimitSchema.nullable().optional().default(null),
+    startsAt: couponDateTimeSchema,
+    expiresAt: couponDateTimeSchema,
+    isActive: z.boolean().optional().default(true),
+  })
+  .superRefine((data, ctx) => {
+    if (data.discountType === "percentage" && (data.discountValue < 1 || data.discountValue > 100)) {
+      ctx.addIssue({
+        code: "custom",
+        message: "Percentage discount must be between 1 and 100.",
+        path: ["discountValue"],
+      });
+    }
+    if (data.discountType === "fixed" && data.discountValue > 100_000_000) {
+      ctx.addIssue({
+        code: "custom",
+        message: "Fixed discount cannot exceed ₹10,00,000.",
+        path: ["discountValue"],
+      });
+    }
+    if (data.startsAt && data.expiresAt && new Date(data.startsAt).getTime() >= new Date(data.expiresAt).getTime()) {
+      ctx.addIssue({
+        code: "custom",
+        message: "Start date must be earlier than expiry date.",
+        path: ["expiresAt"],
+      });
+    }
+  });
+
+export const patchAdminCouponSchema = z
+  .object({
+    code: couponCodeSchema.optional(),
+    description: z
+      .string()
+      .trim()
+      .max(255, "Description must be 255 characters or fewer.")
+      .nullable()
+      .optional()
+      .transform((v) => (v === "" ? null : v)),
+    discountType: z.enum(["percentage", "fixed"]).optional(),
+    discountValue: z
+      .number({ message: "Discount value must be a number." })
+      .int("Discount value must be a whole number.")
+      .min(1, "Discount value must be at least 1.")
+      .optional(),
+    maxDiscountPaise: paiseNonNegSchema.nullable().optional(),
+    minOrderPaise: paiseNonNegSchema.optional(),
+    usageLimit: positiveLimitSchema.nullable().optional(),
+    perUserLimit: positiveLimitSchema.nullable().optional(),
+    startsAt: z
+      .string()
+      .trim()
+      .refine((v) => !Number.isNaN(Date.parse(v)), "Invalid date/time format.")
+      .nullable()
+      .optional(),
+    expiresAt: z
+      .string()
+      .trim()
+      .refine((v) => !Number.isNaN(Date.parse(v)), "Invalid date/time format.")
+      .nullable()
+      .optional(),
+    isActive: z.boolean().optional(),
+  })
+  .refine(
+    (data) =>
+      data.code !== undefined ||
+      data.description !== undefined ||
+      data.discountType !== undefined ||
+      data.discountValue !== undefined ||
+      data.maxDiscountPaise !== undefined ||
+      data.minOrderPaise !== undefined ||
+      data.usageLimit !== undefined ||
+      data.perUserLimit !== undefined ||
+      data.startsAt !== undefined ||
+      data.expiresAt !== undefined ||
+      data.isActive !== undefined,
+    { message: "At least one field must be provided to update." },
+  )
+  .superRefine((data, ctx) => {
+    if (data.discountType === "percentage" && data.discountValue !== undefined && (data.discountValue < 1 || data.discountValue > 100)) {
+      ctx.addIssue({
+        code: "custom",
+        message: "Percentage discount must be between 1 and 100.",
+        path: ["discountValue"],
+      });
+    }
+    if (data.startsAt && data.expiresAt && new Date(data.startsAt).getTime() >= new Date(data.expiresAt).getTime()) {
+      ctx.addIssue({
+        code: "custom",
+        message: "Start date must be earlier than expiry date.",
+        path: ["expiresAt"],
+      });
+    }
+  });

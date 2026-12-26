@@ -1,4 +1,5 @@
 import { and, asc, eq, lte, sql } from "drizzle-orm";
+import { releaseCouponUsageInTx } from "@/features/coupons/service";
 import { getDb, withTransaction, type DbExecutor, type FazccoDb } from "@/lib/db";
 import { inventory, inventoryMovements, inventoryReservations, orders, orderStatusHistory } from "@/lib/db/schema";
 import { ConflictError, InsufficientStockError } from "@/lib/errors";
@@ -261,6 +262,7 @@ export async function releaseExpiredReservations(db: FazccoDb = getDb(), now = n
           .where(and(eq(orders.id, orderId), eq(orders.status, "pending_payment")));
 
         if (upd.affectedRows === 1) {
+          await releaseCouponUsageInTx(tx, orderId);
           await tx.insert(orderStatusHistory).values({
             orderId,
             fromStatus: "pending_payment",
