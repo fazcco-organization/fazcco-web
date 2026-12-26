@@ -14,11 +14,39 @@ export const phoneSchema = z
   .trim()
   .regex(/^[0-9+\s-]{10,15}$/, "Please enter a valid 10-digit mobile number.");
 
-export const registerSchema = z.object({
+export const registerSchema = z
+  .object({
+    name: z.string().trim().min(2, "Name must be at least 2 characters.").max(120),
+    email: emailSchema,
+    password: passwordSchema,
+    confirmPassword: z.string().optional(),
+    phone: phoneSchema.optional().or(z.literal("")).transform((v) => v || undefined),
+  })
+  .refine((data) => data.confirmPassword === undefined || data.confirmPassword === data.password, {
+    message: "Passwords do not match.",
+    path: ["confirmPassword"],
+  });
+
+export const updateProfileSchema = z.object({
   name: z.string().trim().min(2, "Name must be at least 2 characters.").max(120),
-  email: emailSchema,
-  password: passwordSchema,
   phone: phoneSchema.optional().or(z.literal("")).transform((v) => v || undefined),
+});
+
+export const customerAddressSchema = z.object({
+  label: z.string().trim().max(64).optional().or(z.literal("")).transform((v) => v || undefined),
+  fullName: z.string().trim().min(2, "Full name is required.").max(120),
+  phone: phoneSchema,
+  line1: z.string().trim().min(3, "Address line 1 is required.").max(255),
+  line2: z.string().trim().max(255).optional().or(z.literal("")).transform((v) => v || undefined),
+  city: z.string().trim().min(2, "City is required.").max(100),
+  district: z.string().trim().min(2, "District is required.").max(100),
+  stateCode: z
+    .string()
+    .trim()
+    .toUpperCase()
+    .refine((code) => VALID_STATE_CODES.has(code), "Please select a valid Indian state."),
+  pincode: z.string().trim().regex(/^[1-9][0-9]{5}$/, "Please enter a valid 6-digit PIN code."),
+  isDefault: z.boolean().optional().default(false),
 });
 
 export const loginSchema = z.object({
