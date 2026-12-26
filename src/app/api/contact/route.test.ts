@@ -112,4 +112,15 @@ describe("POST /api/contact", () => {
     expect(json.error.code).toBe("EMAIL_DELIVERY_FAILED");
     fetchSpy.mockRestore();
   });
+
+  it("returns 502 EMAIL_DELIVERY_FAILED when Brevo fetch throws a network/timeout error", async () => {
+    mockIsContactEmailConfigured.mockReturnValue(true);
+    const fetchSpy = vi.spyOn(globalThis, "fetch").mockRejectedValueOnce(new Error("timeout"));
+
+    const res = await POST(makeReq(VALID_PAYLOAD));
+    expect(res.status).toBe(502);
+    const json = await res.json();
+    expect(json.error.code).toBe("EMAIL_DELIVERY_FAILED");
+    fetchSpy.mockRestore();
+  });
 });

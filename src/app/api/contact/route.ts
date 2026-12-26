@@ -44,25 +44,48 @@ export async function POST(req: Request) {
       body.message,
     ].join("\n");
 
-    const response = await fetch("https://api.brevo.com/v3/smtp/email", {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        "api-key": env.BREVO_API_KEY!,
-      },
-      body: JSON.stringify({
-        sender: {
-          name: env.BREVO_SENDER_NAME,
-          email: env.BREVO_SENDER_EMAIL,
+    let response: Response;
+    try {
+      response = await fetch("https://api.brevo.com/v3/smtp/email", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "api-key": env.BREVO_API_KEY!,
         },
-        to: [{ email: recipientEmail, name: env.BREVO_SENDER_NAME }],
-        replyTo: { email: body.email, name: body.fullName },
-        subject: `[FAZCCO Contact] ${body.subject}`,
-        textContent,
-      }),
-    });
+        signal: AbortSignal.timeout(15_000),
+        body: JSON.stringify({
+          sender: {
+            name: env.BREVO_SENDER_NAME,
+            email: env.BREVO_SENDER_EMAIL,
+          },
+          to: [{ email: recipientEmail, name: env.BREVO_SENDER_NAME }],
+          replyTo: { email: body.email, name: body.fullName },
+          subject: `[FAZCCO Contact] ${body.subject}`,
+          textContent,
+        }),
+      });
+    } catch (fetchErr) {
+      console.error(
+        "[contact] Brevo request error:",
+        fetchErr instanceof Error ? fetchErr.name : "unknown",
+      );
+      return NextResponse.json(
+        {
+          error: {
+            code: "EMAIL_DELIVERY_FAILED",
+            message: "We could not deliver your message right now. Please try again later.",
+          },
+        },
+        { status: 502 },
+      );
+    }
 
     if (!response.ok) {
+      const brevoErr = (await response.json().catch(() => null)) as { code?: string; message?: string } | null;
+      console.error("[contact] Brevo rejected email:", {
+        status: response.status,
+        code: brevoErr?.code ?? "unknown",
+      });
       return NextResponse.json(
         {
           error: {

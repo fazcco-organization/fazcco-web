@@ -65,7 +65,7 @@ export default function ContactForm({ emailConfigured }: { emailConfigured: bool
       });
 
       const data = await res.json().catch(() => ({}));
-      if (!res.ok) {
+      if (!res.ok || data?.ok !== true) {
         const details = data?.error?.details as Record<string, string[]> | undefined;
         if (details) {
           const nextFieldErrs: Record<string, string> = {};
@@ -97,18 +97,6 @@ export default function ContactForm({ emailConfigured }: { emailConfigured: bool
             Email sending is awaiting Brevo configuration on the server. Submitting this form will not pretend your message was sent.
           </p>
         </div>
-      )}
-
-      {formError && (
-        <p role="alert" className="border border-error/40 bg-white/80 px-4 py-3 text-sm text-error">
-          {formError}
-        </p>
-      )}
-
-      {successMessage && (
-        <p role="status" className="border border-success/40 bg-white/80 px-4 py-3 text-sm text-success">
-          {successMessage}
-        </p>
       )}
 
       <div className="grid gap-4 sm:grid-cols-2">
@@ -157,6 +145,18 @@ export default function ContactForm({ emailConfigured }: { emailConfigured: bool
           className="sm:col-span-2"
         />
       </div>
+
+      {formError && (
+        <p role="alert" className="border border-error/40 bg-white/80 px-4 py-3 text-sm text-error">
+          {formError}
+        </p>
+      )}
+
+      {successMessage && (
+        <p role="status" className="border border-success/40 bg-white/80 px-4 py-3 text-sm text-success">
+          {successMessage}
+        </p>
+      )}
 
       <Button type="submit" className="mt-1 w-full sm:w-auto sm:justify-self-start" disabled={submitting}>
         {submitting ? "Sending message..." : "Send message"} <Icon name="arrow" />
