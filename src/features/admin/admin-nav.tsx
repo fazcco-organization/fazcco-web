@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect } from "react";
-import Butterfly from "@/components/ui/butterfly";
+import BrandLogo from "@/components/ui/brand-logo";
 import Icon from "@/components/ui/icon";
 import { canAccessPermissions } from "@/lib/auth/permissions-client";
 import { DASHBOARD_PERMISSIONS, getPermittedAdminSections } from "./sections";
@@ -63,12 +63,7 @@ export default function AdminNav({ admin, mobileOpen, onCloseMobile }: AdminNavP
     return () => window.removeEventListener("keydown", onKeyDown);
   }, [mobileOpen, onCloseMobile]);
 
-  const brand = (
-    <span className="flex items-center gap-2 font-editorial text-3xl tracking-[-.07em] text-ink">
-      <Butterfly className="w-8 text-gold" />
-      fazcco
-    </span>
-  );
+  const brand = <BrandLogo orientation="horizontal" size="md" className="text-ink" />;
 
   return (
     <>

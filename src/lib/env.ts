@@ -50,6 +50,10 @@ const envSchema = z.object({
   RAZORPAY_KEY_SECRET: z.string().trim().optional(),
   RAZORPAY_WEBHOOK_SECRET: z.string().trim().optional(),
   NEXT_PUBLIC_RAZORPAY_KEY_ID: z.string().trim().optional(),
+  BREVO_API_KEY: z.string().trim().optional(),
+  BREVO_SENDER_EMAIL: z.string().trim().optional(),
+  BREVO_SENDER_NAME: z.string().trim().default("FAZCCO"),
+  CONTACT_RECIPIENT_EMAIL: z.string().trim().optional(),
 });
 
 export type ServerEnv = z.infer<typeof envSchema>;
@@ -79,4 +83,9 @@ export function isRazorpayConfigured(): boolean {
 export function isRazorpayWebhookConfigured(): boolean {
   const env = getServerEnv();
   return Boolean(env.RAZORPAY_WEBHOOK_SECRET);
+}
+
+export function isContactEmailConfigured(): boolean {
+  const env = getServerEnv();
+  return Boolean(env.BREVO_API_KEY && env.BREVO_SENDER_EMAIL && (env.CONTACT_RECIPIENT_EMAIL || env.BREVO_SENDER_EMAIL));
 }

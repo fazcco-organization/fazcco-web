@@ -1,5 +1,4 @@
 import { useId } from "react";
-import { WING_PATH } from "@/components/ui/butterfly";
 import type { PackStyle } from "@/features/products/types";
 import Image from "next/image";
 
@@ -61,8 +60,8 @@ export default function ProductVisual({ name, slug, packStyle, tint, image, size
         </g>
       )}
       <g transform={`translate(${packStyle === "box" ? 175 : packStyle === "creamBox" ? 171 : 160} ${y})`} textAnchor="middle">
-        <g transform="translate(-11 -12) scale(.22)" fill="#9a661d"><path d={WING_PATH} /><path d={WING_PATH} transform="translate(100 0) scale(-1 1)" /></g>
-        <text y="18" fontFamily="Georgia,serif" fontSize="15" fill="#2b241c">FAZCCO</text>
+        <image href="/images/fazcco-butterfly.png" x="-11" y="-10" width="22" height="12.1" preserveAspectRatio="xMidYMid meet" />
+        <text y="18" className="font-brand" fontWeight="600" fontSize="15" fill="#2b241c">FAZCCO</text>
         {label.map((line, i) => <text key={line} y={36 + 12 * i} fontFamily="Georgia,serif" fontSize="9.5" fill="#4b351c">{line}</text>)}
         <path d={`M-15 ${43 + 12 * (label.length - 1)}h30`} stroke="#ac7831" strokeWidth=".7" />
       </g>
