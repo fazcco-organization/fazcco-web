@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import PendingForm from "@/components/shared/pending-form";
+import { BrandWordmark } from "@/components/ui/brand-logo";
 import { Button } from "@/components/ui/button";
 import { CheckboxField, TextField } from "@/components/ui/fields";
 import AuthCard from "@/features/auth/auth-card";
@@ -9,7 +10,7 @@ export const metadata: Metadata = { title: "Create an account", robots: { index:
 
 export default function RegisterPage() {
   return (
-    <AuthCard eyebrow="Join FAZCCO" title="Create an account" intro="Save addresses, check out faster and follow your orders." footer={<>Already registered? <Link href="/login" className="font-semibold underline">Sign in</Link></>}>
+    <AuthCard eyebrow={<>Join <BrandWordmark /></>} title="Create an account" intro="Save addresses, check out faster and follow your orders." footer={<>Already registered? <Link href="/login" className="font-semibold underline">Sign in</Link></>}>
       <PendingForm className="grid gap-4" notice="Accounts aren't open yet. Nothing was sent.">
         <TextField id="name" label="Full name" autoComplete="name" required />
         <TextField id="email" label="Email" type="email" autoComplete="email" inputMode="email" required />

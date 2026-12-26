@@ -1,4 +1,5 @@
 import Link from "next/link";
+import BrandLogo, { BrandWordmark } from "@/components/ui/brand-logo";
 import { footerLinks } from "@/config/site";
 
 function Column({ title, links }: { title: string; links: readonly { href: string; label: string }[] }) {
@@ -18,14 +19,16 @@ export default function SiteFooter() {
   return (
     <footer className="bg-mist text-olive">
       <div className="mx-auto w-full max-w-[1440px] px-5 py-8 sm:px-10 sm:py-10 lg:px-[8.3%]">
-        <Link href="/" aria-label="FAZCCO home" className="inline-flex min-h-11 items-center font-editorial text-5xl leading-none tracking-[-.09em]">fazcco</Link>
-        <p className="mt-1 text-sm">Everyday skincare by FAZCCO.</p>
+        <Link href="/" aria-label="FAZCCO home" className="inline-flex min-h-11 items-center">
+          <BrandLogo orientation="horizontal" size="lg" />
+        </Link>
+        <p className="mt-1 text-sm">Everyday skincare by <BrandWordmark />.</p>
         <div className="mt-6 grid grid-cols-2 gap-x-6 gap-y-4 sm:grid-cols-3 sm:gap-x-12 lg:max-w-3xl">
           <Column title="Shop" links={footerLinks.shop} />
           <Column title="Company" links={footerLinks.company} />
           <Column title="Policies" links={footerLinks.policies} />
         </div>
-        <p className="mt-8 text-xs">© {new Date().getFullYear()} FAZCCO. All rights reserved.</p>
+        <p className="mt-8 text-xs">© {new Date().getFullYear()} <BrandWordmark />. All rights reserved.</p>
       </div>
     </footer>
   );

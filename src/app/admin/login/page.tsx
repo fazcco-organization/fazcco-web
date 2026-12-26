@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { redirect } from "next/navigation";
-import Butterfly from "@/components/ui/butterfly";
+import BrandLogo from "@/components/ui/brand-logo";
 import AdminLoginForm from "@/features/admin/admin-login-form";
 import { getCurrentAdmin } from "@/lib/auth/admin-auth";
 import { isDatabaseConfigured } from "@/lib/db";
@@ -30,9 +30,8 @@ export default async function AdminLoginPage() {
     <div className="flex min-h-dvh flex-col justify-center bg-linen px-4 py-10 text-ink sm:px-6">
       <div className="mx-auto w-full max-w-md">
         <div className="mb-8 flex flex-col items-start">
-          <Link href="/" className="inline-flex items-center gap-2 font-editorial text-4xl tracking-[-.07em] text-ink">
-            <Butterfly className="w-9 text-gold" />
-            fazcco
+          <Link href="/" className="inline-flex items-center text-ink">
+            <BrandLogo orientation="horizontal" size="lg" />
           </Link>
           <p className="mt-4 text-xs font-semibold uppercase tracking-[.2em] text-olive">Admin Console</p>
           <h1 className="mt-2 font-display text-4xl leading-tight tracking-[-.03em]">Sign in</h1>
