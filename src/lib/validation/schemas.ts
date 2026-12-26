@@ -504,3 +504,83 @@ export const verifyRazorpayPaymentSchema = z.object({
   razorpayPaymentId: z.string().trim().min(4).max(128),
   razorpaySignature: z.string().trim().min(16).max(256),
 });
+
+export const shippingStateCodeSchema = z
+  .string()
+  .trim()
+  .toUpperCase()
+  .refine((code) => VALID_STATE_CODES.has(code), "Please select a valid Indian state or union territory.");
+
+export const adminShippingListQuerySchema = z.object({
+  q: z.string().trim().max(80, "Search query must be 80 characters or fewer.").optional(),
+  status: z.enum(["all", "active", "inactive", "unconfigured"]).default("all"),
+});
+
+const shippingChargePaiseSchema = z
+  .number({ message: "Shipping charge must be a number." })
+  .int("Shipping charge must be a whole number of paise.")
+  .min(0, "Shipping charge cannot be negative.")
+  .max(10_000_000, "Shipping charge cannot exceed ₹1,00,000.");
+
+const freeOverPaiseSchema = z
+  .number({ message: "Free shipping threshold must be a number." })
+  .int("Free shipping threshold must be a whole number of paise.")
+  .min(0, "Free shipping threshold cannot be negative.")
+  .max(100_000_000, "Free shipping threshold cannot exceed ₹10,00,000.");
+
+const estimatedDaysSchema = z
+  .number({ message: "Estimated days must be a number." })
+  .int("Estimated days must be a whole number.")
+  .min(1, "Estimated days must be at least 1.")
+  .max(60, "Estimated days must be 60 or fewer.");
+
+export const upsertShippingRuleSchema = z
+  .object({
+    chargePaise: shippingChargePaiseSchema,
+    freeOverPaise: freeOverPaiseSchema.nullable().optional().default(null),
+    estimatedDaysMin: estimatedDaysSchema.nullable().optional().default(null),
+    estimatedDaysMax: estimatedDaysSchema.nullable().optional().default(null),
+    isActive: z.boolean().optional().default(true),
+  })
+  .superRefine((data, ctx) => {
+    if (data.estimatedDaysMin !== null && data.estimatedDaysMax !== null && data.estimatedDaysMin > data.estimatedDaysMax) {
+      ctx.addIssue({
+        code: "custom",
+        message: "Minimum delivery days cannot exceed maximum delivery days.",
+        path: ["estimatedDaysMax"],
+      });
+    }
+  });
+
+export const patchShippingRuleSchema = z
+  .object({
+    chargePaise: shippingChargePaiseSchema.optional(),
+    freeOverPaise: freeOverPaiseSchema.nullable().optional(),
+    estimatedDaysMin: estimatedDaysSchema.nullable().optional(),
+    estimatedDaysMax: estimatedDaysSchema.nullable().optional(),
+    isActive: z.boolean().optional(),
+  })
+  .refine(
+    (data) =>
+      data.chargePaise !== undefined ||
+      data.freeOverPaise !== undefined ||
+      data.estimatedDaysMin !== undefined ||
+      data.estimatedDaysMax !== undefined ||
+      data.isActive !== undefined,
+    { message: "At least one field must be provided to update." },
+  )
+  .superRefine((data, ctx) => {
+    if (
+      data.estimatedDaysMin !== undefined &&
+      data.estimatedDaysMax !== undefined &&
+      data.estimatedDaysMin !== null &&
+      data.estimatedDaysMax !== null &&
+      data.estimatedDaysMin > data.estimatedDaysMax
+    ) {
+      ctx.addIssue({
+        code: "custom",
+        message: "Minimum delivery days cannot exceed maximum delivery days.",
+        path: ["estimatedDaysMax"],
+      });
+    }
+  });

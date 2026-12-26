@@ -31,7 +31,7 @@ export default async function HomePage() {
         <Photo src={EDITORIAL_IMAGES.eye} alt="" priority sizes="100vw" className="absolute inset-0 -z-20" imgClassName="object-[center_43%]" />
         <h1
           id="hero-title"
-          className="absolute inset-x-[4%] bottom-[4%] text-center font-brand text-[clamp(3.5rem,18.2vw,16.5rem)] font-normal uppercase leading-[0.82] tracking-[0.02em] text-[#fffaf0] drop-shadow-[0_4px_24px_rgba(32,18,10,0.45)] select-none sm:inset-x-[3.5%] sm:bottom-[3.5%]"
+          className="absolute inset-x-[4%] bottom-[4%] text-center font-brand text-[clamp(3.5rem,18.2vw,16.5rem)] font-semibold uppercase leading-[0.82] tracking-[0.02em] text-[#fffaf0] drop-shadow-[0_4px_24px_rgba(32,18,10,0.45)] select-none sm:inset-x-[3.5%] sm:bottom-[3.5%]"
         >
           FAZCCO
         </h1>

@@ -16,7 +16,8 @@ export function generateStaticParams() {
         s.slug !== "products" &&
         s.slug !== "inventory" &&
         s.slug !== "media" &&
-        s.slug !== "orders",
+        s.slug !== "orders" &&
+        s.slug !== "shipping",
     )
     .map((s) => ({ section: s.slug }));
 }

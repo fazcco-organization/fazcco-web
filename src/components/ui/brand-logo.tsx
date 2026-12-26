@@ -2,7 +2,7 @@ import Butterfly from "@/components/ui/butterfly";
 
 /** Renders the FAZCCO brand name using the centralized brand typography token. */
 export function BrandWordmark({ className = "" }: { className?: string }) {
-  return <span className={`font-brand tracking-[0.04em] ${className}`}>FAZCCO</span>;
+  return <span className={`font-brand font-semibold tracking-[0.04em] ${className}`}>FAZCCO</span>;
 }
 
 type BrandLogoProps = {
@@ -41,7 +41,7 @@ export default function BrandLogo({
     return (
       <span className={`inline-flex flex-col items-center justify-center gap-0.5 leading-none ${className}`}>
         <Butterfly className={styles.butterfly} priority={priority} />
-        <span className={`font-brand leading-none ${styles.text}`}>FAZCCO</span>
+        <span className={`font-brand font-semibold leading-none ${styles.text}`}>FAZCCO</span>
       </span>
     );
   }
@@ -49,7 +49,7 @@ export default function BrandLogo({
   return (
     <span className={`inline-flex items-center gap-2 leading-none ${className}`}>
       <Butterfly className={styles.butterfly} priority={priority} />
-      <span className={`font-brand leading-none ${styles.text}`}>FAZCCO</span>
+      <span className={`font-brand font-semibold leading-none ${styles.text}`}>FAZCCO</span>
     </span>
   );
 }

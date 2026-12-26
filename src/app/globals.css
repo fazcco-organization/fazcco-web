@@ -4,8 +4,8 @@
   --font-sans: var(--font-dm-sans), ui-sans-serif, system-ui, sans-serif;
   --font-display: var(--font-playfair), Georgia, serif;
   --font-editorial: var(--font-bodoni), Georgia, serif;
-  /* Temporary brand wordmark font (Bodoni Moda) until the exact FAZCCO font file is provided */
-  --font-brand: var(--font-bodoni), Georgia, serif;
+  /* Official FAZCCO brand wordmark font */
+  --font-brand: var(--font-cinzel), Georgia, serif;
 }
 
 @theme {
