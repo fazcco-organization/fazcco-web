@@ -58,6 +58,14 @@ export const forgotPasswordSchema = z.object({
   email: emailSchema,
 });
 
+export const contactFormSchema = z.object({
+  fullName: z.string().trim().min(2, "Full name must be at least 2 characters.").max(120, "Full name is too long."),
+  email: emailSchema,
+  phone: phoneSchema.optional().or(z.literal("")).transform((v) => v || undefined),
+  subject: z.string().trim().min(3, "Subject must be at least 3 characters.").max(160, "Subject is too long."),
+  message: z.string().trim().min(10, "Message must be at least 10 characters.").max(2000, "Message must be 2000 characters or fewer."),
+});
+
 export const resetPasswordSchema = z.object({
   token: z.string().trim().min(16, "Reset token is invalid.").max(128),
   password: passwordSchema,

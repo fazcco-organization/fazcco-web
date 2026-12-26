@@ -7,6 +7,7 @@ import { z } from "zod";
 import { Button } from "@/components/ui/button";
 import { TextField } from "@/components/ui/fields";
 import { useBag } from "@/features/cart/bag-context";
+import { syncBagWithServerCart } from "@/features/cart/sync-cart";
 import { sanitizeNextPath } from "./redirect-utils";
 
 const clientLoginSchema = z.object({
@@ -14,53 +15,12 @@ const clientLoginSchema = z.object({
   password: z.string().min(1, "Password is required."),
 });
 
-type ServerCartItem = {
-  variantId: string;
-  productSlug: string;
-  name: string;
-  variantLabel: string;
-  unitPricePaise: number;
-  packStyle: string;
-  tint: string;
-  imageUrl: string | null;
-  quantity: number;
-};
-
 export default function LoginForm({ nextPath }: { nextPath?: string }) {
   const router = useRouter();
   const bag = useBag();
   const [submitting, setSubmitting] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
-
-  async function syncServerCartIfMissing() {
-    try {
-      const res = await fetch("/api/cart", { cache: "no-store" });
-      if (!res.ok) return;
-      const data = await res.json();
-      const items: ServerCartItem[] = Array.isArray(data?.cart?.items) ? data.cart.items : [];
-      const existingIds = new Set(bag.lines.map((l) => l.variantId));
-      for (const item of items) {
-        if (!existingIds.has(item.variantId)) {
-          bag.add(
-            {
-              variantId: item.variantId,
-              productSlug: item.productSlug,
-              name: item.name,
-              variantLabel: item.variantLabel,
-              displayPricePaise: item.unitPricePaise,
-              packStyle: item.packStyle,
-              tint: item.tint,
-              imageUrl: item.imageUrl ?? undefined,
-            },
-            item.quantity,
-          );
-        }
-      }
-    } catch {
-      /* Preserve existing LocalStorage bag even if server cart sync is unavailable */
-    }
-  }
 
   async function handleSubmit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -107,7 +67,7 @@ export default function LoginForm({ nextPath }: { nextPath?: string }) {
         return;
       }
 
-      await syncServerCartIfMissing();
+      await syncBagWithServerCart(bag);
       router.push(sanitizeNextPath(nextPath));
       router.refresh();
     } catch {

@@ -6,6 +6,8 @@ import { useRouter } from "next/navigation";
 import { z } from "zod";
 import { Button } from "@/components/ui/button";
 import { CheckboxField, TextField } from "@/components/ui/fields";
+import { useBag } from "@/features/cart/bag-context";
+import { syncBagWithServerCart } from "@/features/cart/sync-cart";
 import { sanitizeNextPath } from "./redirect-utils";
 
 const clientRegisterSchema = z
@@ -28,6 +30,7 @@ const clientRegisterSchema = z
 
 export default function RegisterForm({ nextPath }: { nextPath?: string }) {
   const router = useRouter();
+  const bag = useBag();
   const [submitting, setSubmitting] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
@@ -87,6 +90,7 @@ export default function RegisterForm({ nextPath }: { nextPath?: string }) {
         return;
       }
 
+      await syncBagWithServerCart(bag);
       router.push(sanitizeNextPath(nextPath));
       router.refresh();
     } catch {

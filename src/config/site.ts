@@ -31,6 +31,12 @@ export const siteConfig = {
   tagline: "The Art of Everyday Skincare",
   description: "Discover FAZCCO skincare, from daily cleansing to your evening ritual.",
   url: resolveSiteUrl(),
+  contact: {
+    email: process.env.NEXT_PUBLIC_CONTACT_EMAIL?.trim() || null,
+    phone: process.env.NEXT_PUBLIC_CONTACT_PHONE?.trim() || null,
+    whatsapp: process.env.NEXT_PUBLIC_CONTACT_WHATSAPP?.trim() || null,
+    address: process.env.NEXT_PUBLIC_BUSINESS_ADDRESS?.trim() || null,
+  },
 } as const;
 
 export const navLinks = [
