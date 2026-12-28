@@ -1,5 +1,30 @@
-export function resolveSiteUrl(raw: string | undefined = process.env.NEXT_PUBLIC_SITE_URL): string {
+function isLocalHostname(hostname: string): boolean {
+  const lower = hostname.toLowerCase();
+  return (
+    lower === "localhost" ||
+    lower.endsWith(".localhost") ||
+    lower === "127.0.0.1" ||
+    lower === "0.0.0.0" ||
+    lower === "::1" ||
+    lower === "[::1]"
+  );
+}
+
+export type ResolveSiteUrlOptions = {
+  /** When true (production runtime), forbids undefined fallback, localhost/loopback hosts, and non-HTTPS origins. */
+  requireCanonical?: boolean;
+};
+
+export function resolveSiteUrl(
+  raw: string | undefined = process.env.NEXT_PUBLIC_SITE_URL,
+  options: ResolveSiteUrlOptions = {},
+): string {
   if (raw === undefined) {
+    if (options.requireCanonical) {
+      throw new Error(
+        "NEXT_PUBLIC_SITE_URL is required in production. Configure a valid https:// origin (for example, https://your-domain.com).",
+      );
+    }
     return "http://localhost:3000";
   }
 
@@ -21,6 +46,17 @@ export function resolveSiteUrl(raw: string | undefined = process.env.NEXT_PUBLIC
 
   if (parsed.protocol !== "http:" && parsed.protocol !== "https:") {
     throw new Error("Invalid NEXT_PUBLIC_SITE_URL. Only http and https protocols are supported.");
+  }
+
+  if (options.requireCanonical) {
+    if (isLocalHostname(parsed.hostname)) {
+      throw new Error(
+        "Invalid production NEXT_PUBLIC_SITE_URL. Localhost and loopback origins are not allowed in production.",
+      );
+    }
+    if (parsed.protocol !== "https:") {
+      throw new Error("Invalid production NEXT_PUBLIC_SITE_URL. Production site URL must use https://.");
+    }
   }
 
   return parsed.origin;

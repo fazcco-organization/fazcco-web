@@ -530,4 +530,108 @@ describe("Order status email templates & Brevo outbox", () => {
     expect(unauth.status).toBe(401);
     expect(typeof processNotificationsPost).toBe("function");
   });
+
+  it("uses canonical production domain for tracking and logo URLs and never emits localhost", async () => {
+    vi.stubEnv("NODE_ENV", "production");
+    try {
+      mockGetServerEnv.mockReturnValue({
+        NEXT_PUBLIC_SITE_URL: "https://fazcco-web-two.vercel.app",
+        BREVO_API_KEY: "test-brevo-key",
+        BREVO_SENDER_EMAIL: "orders@fazcco.com",
+        BREVO_SENDER_NAME: "FAZCCO",
+        CRON_SECRET: "test-cron-secret",
+      });
+
+      const { db } = createOrderEmailMockDb({
+        order: sampleOrder,
+        items: sampleItems,
+        address: sampleAddress,
+        paymentProvider: "cod",
+      });
+
+      const res = await notifyOrderStatusTransitionSafe(
+        { orderNumber: sampleOrder.orderNumber, toStatus: "confirmed", fromStatus: null },
+        db,
+      );
+
+      expect(res).toEqual({ enqueued: true, sent: true, reason: "sent" });
+      const fetchMock = vi.mocked(globalThis.fetch);
+      const body = JSON.parse(String(fetchMock.mock.calls[0]?.[1]?.body));
+      expect(body.htmlContent).toContain("https://fazcco-web-two.vercel.app/images/fazcco-butterfly.png");
+      expect(body.htmlContent).toContain(
+        "https://fazcco-web-two.vercel.app/track-order?order=FZC-20261228-000101",
+      );
+      expect(body.textContent).toContain(
+        "https://fazcco-web-two.vercel.app/track-order?order=FZC-20261228-000101",
+      );
+      expect(body.htmlContent).not.toContain("localhost");
+      expect(body.textContent).not.toContain("localhost");
+    } finally {
+      vi.unstubAllEnvs();
+    }
+  });
+
+  it("refuses to send order emails with localhost URL in production", async () => {
+    vi.stubEnv("NODE_ENV", "production");
+    try {
+      mockGetServerEnv.mockReturnValue({
+        NEXT_PUBLIC_SITE_URL: "http://localhost:3000",
+        BREVO_API_KEY: "test-brevo-key",
+        BREVO_SENDER_EMAIL: "orders@fazcco.com",
+        BREVO_SENDER_NAME: "FAZCCO",
+        CRON_SECRET: "test-cron-secret",
+      });
+
+      const { db, outbox } = createOrderEmailMockDb({
+        order: sampleOrder,
+        items: sampleItems,
+        address: sampleAddress,
+        paymentProvider: "cod",
+      });
+
+      const res = await notifyOrderStatusTransitionSafe(
+        { orderNumber: sampleOrder.orderNumber, toStatus: "confirmed", fromStatus: null },
+        db,
+      );
+
+      expect(res).toEqual({ enqueued: false, sent: false, reason: "internal_error" });
+      expect(outbox).toHaveLength(0);
+      expect(vi.mocked(globalThis.fetch)).not.toHaveBeenCalled();
+    } finally {
+      vi.unstubAllEnvs();
+    }
+  });
+
+  it("allows localhost URL in development mode", async () => {
+    vi.stubEnv("NODE_ENV", "development");
+    try {
+      mockGetServerEnv.mockReturnValue({
+        NEXT_PUBLIC_SITE_URL: "http://localhost:3000",
+        BREVO_API_KEY: "test-brevo-key",
+        BREVO_SENDER_EMAIL: "orders@fazcco.com",
+        BREVO_SENDER_NAME: "FAZCCO",
+        CRON_SECRET: "test-cron-secret",
+      });
+
+      const { db } = createOrderEmailMockDb({
+        order: sampleOrder,
+        items: sampleItems,
+        address: sampleAddress,
+        paymentProvider: "cod",
+      });
+
+      const res = await notifyOrderStatusTransitionSafe(
+        { orderNumber: sampleOrder.orderNumber, toStatus: "confirmed", fromStatus: null },
+        db,
+      );
+
+      expect(res).toEqual({ enqueued: true, sent: true, reason: "sent" });
+      const fetchMock = vi.mocked(globalThis.fetch);
+      const body = JSON.parse(String(fetchMock.mock.calls[0]?.[1]?.body));
+      expect(body.htmlContent).toContain("http://localhost:3000/track-order?order=FZC-20261228-000101");
+      expect(body.htmlContent).toContain("http://localhost:3000/images/fazcco-butterfly.png");
+    } finally {
+      vi.unstubAllEnvs();
+    }
+  });
 });

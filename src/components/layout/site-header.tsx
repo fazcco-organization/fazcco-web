@@ -28,13 +28,13 @@ export default function SiteHeader() {
     <header
       className={
         isHome
-          ? "absolute inset-x-3 top-[clamp(12px,2.9vw,44px)] z-20 rounded-[clamp(13px,2vw,29px)] border border-white/40 bg-[#47352b]/55 text-[#fffaf0] backdrop-blur-md sm:inset-x-[8.3%]"
+          ? "absolute inset-x-3 top-[clamp(12px,2vw,28px)] z-20 rounded-[clamp(13px,2vw,29px)] border border-white/40 bg-[#47352b]/55 text-[#fffaf0] backdrop-blur-md sm:inset-x-[8.3%]"
           : "relative z-20 border-b border-ink/10 bg-paper"
       }
     >
       <div
         className={`grid grid-cols-[1fr_auto_1fr] items-center gap-1 ${
-          isHome ? "min-h-[clamp(52px,7.5vw,108px)] px-[2.5%] max-sm:px-1" : "mx-auto min-h-[76px] w-full max-w-[1440px] px-2 sm:px-8 lg:px-[5%]"
+          isHome ? "min-h-[clamp(52px,5.8vw,82px)] px-[2.5%] max-sm:px-1" : "mx-auto min-h-[76px] w-full max-w-[1440px] px-2 sm:px-8 lg:px-[5%]"
         }`}
       >
         <div className="flex items-center">
@@ -45,7 +45,7 @@ export default function SiteHeader() {
             <BrandLogo orientation="stacked" size="sm" priority />
           </Link>
         </div>
-        <nav aria-label="Main navigation" className="hidden items-center gap-3 text-sm font-medium md:flex lg:gap-7">
+        <nav aria-label="Main navigation" className="hidden items-center gap-3 text-sm font-medium tracking-[0.01em] md:flex lg:gap-7">
           {navLinks.map((l) => (
             <Link key={l.href} href={l.href} className="inline-flex min-h-11 shrink-0 items-center hover:underline" aria-current={pathname === l.href ? "page" : undefined}>{l.label}</Link>
           ))}

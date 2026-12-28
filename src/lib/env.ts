@@ -1,5 +1,6 @@
 import "server-only";
 import { z } from "zod";
+import { resolveSiteUrl } from "@/config/site";
 
 const boolFlag = z
   .enum(["true", "false", "1", "0", ""])
@@ -19,7 +20,7 @@ const positiveInt = (fallback: number, min: number, max: number) =>
 
 const envSchema = z.object({
   NODE_ENV: z.enum(["development", "test", "production"]).default("development"),
-  NEXT_PUBLIC_SITE_URL: z.string().url().default("http://localhost:3000"),
+  NEXT_PUBLIC_SITE_URL: z.string().optional(),
   USE_DEV_FIXTURES: boolFlag,
   ADMIN_SHELL_PREVIEW: boolFlag,
 
@@ -61,6 +62,15 @@ export type ServerEnv = z.infer<typeof envSchema>;
 /** Reads and validates environment variables lazily at call time (safe during static builds). */
 export function getServerEnv(): ServerEnv {
   return envSchema.parse(process.env);
+}
+
+/**
+ * Resolves and validates the canonical site URL for customer-facing links and emails.
+ * In production, never falls back to localhost and rejects loopback or non-HTTPS origins.
+ */
+export function getCanonicalSiteUrl(raw?: string): string {
+  const candidate = raw ?? getServerEnv().NEXT_PUBLIC_SITE_URL;
+  return resolveSiteUrl(candidate, { requireCanonical: isProduction() });
 }
 
 export function isProduction(): boolean {
