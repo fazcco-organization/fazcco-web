@@ -492,6 +492,24 @@ export const updateAdminOrderStatusSchema = z.object({
     .transform((v) => (v === "" ? undefined : v)),
 });
 
+export const adminOrderRecoverSchema = z.object({
+  note: z
+    .string()
+    .trim()
+    .max(255, "Note must be 255 characters or fewer.")
+    .optional()
+    .transform((v) => (v === "" ? undefined : v)),
+});
+
+export const adminOrderRefundSchema = z.object({
+  reason: z
+    .string()
+    .trim()
+    .min(3, "Please provide a refund reason (at least 3 characters).")
+    .max(255, "Refund reason must be 255 characters or fewer."),
+  expectedStatus: z.enum(ORDER_STATUS_VALUES).optional(),
+});
+
 export const createRazorpayOrderSchema = z.object({
   orderNumber: z.string().trim().min(4).max(32),
   trackingToken: z.string().trim().min(16).max(128).optional(),
@@ -741,3 +759,22 @@ export const patchAdminCouponSchema = z
       });
     }
   });
+
+export const adminCustomerIdSchema = z
+  .string()
+  .trim()
+  .regex(/^(reg_[0-9A-HJKMNP-TV-Z]{26}|gst_[A-Za-z0-9_-]{43})$/, "Invalid customer identifier.");
+
+export const adminCustomerListQuerySchema = z.object({
+  q: z.string().trim().max(100, "Search query must be 100 characters or fewer.").optional(),
+  type: z.enum(["all", "registered", "guest"]).default("all"),
+  status: z.enum(["all", "active", "inactive"]).default("all"),
+  sort: z.enum(["created_desc", "created_asc", "spent_desc", "orders_desc"]).default("created_desc"),
+  page: z.coerce.number().int().min(1).max(1000).default(1),
+  pageSize: z.coerce.number().int().min(1).max(100).default(20),
+});
+
+export const patchAdminCustomerStatusSchema = z.object({
+  isActive: z.boolean({ message: "Account status (isActive) must be a boolean." }),
+  reason: z.string().trim().max(255, "Reason must be 255 characters or fewer.").optional(),
+});

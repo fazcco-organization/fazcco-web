@@ -8,6 +8,20 @@
       "when": 1798009865561,
       "tag": "0000_wandering_bushwacker",
       "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "5",
+      "when": 1798438981449,
+      "tag": "0001_lumpy_vance_astro",
+      "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "5",
+      "when": 1798441810892,
+      "tag": "0002_chilly_sunset_bain",
+      "breakpoints": true
     }
   ]
 }

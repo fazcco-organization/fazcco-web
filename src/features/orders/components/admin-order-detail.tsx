@@ -37,10 +37,12 @@ function statusToTimelineIndex(status: OrderStatus): number | undefined {
 export default function AdminOrderDetail({
   initialOrder,
   canWrite,
+  canRefund = false,
   backHref = "/admin/orders",
 }: {
   initialOrder: AdminOrderDetailDto;
   canWrite: boolean;
+  canRefund?: boolean;
   backHref?: string;
 }) {
   const [order, setOrder] = useState<AdminOrderDetailDto>(initialOrder);
@@ -48,6 +50,10 @@ export default function AdminOrderDetail({
   const [note, setNote] = useState("");
   const [confirmOpen, setConfirmOpen] = useState(false);
   const [submitting, setSubmitting] = useState(false);
+  const [recoveryNote, setRecoveryNote] = useState("");
+  const [refundReason, setRefundReason] = useState("");
+  const [recoveryAction, setRecoveryAction] = useState<"recover" | "refund" | null>(null);
+  const [recoveryBusy, setRecoveryBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [success, setSuccess] = useState<string | null>(null);
 
@@ -113,6 +119,111 @@ export default function AdminOrderDetail({
     order.status === "pending_payment" &&
     order.paymentStatus !== "paid" &&
     !order.allowedNextStatuses.includes("confirmed");
+
+  const refunds = order.refunds ?? [];
+  const paymentEvents = order.paymentEvents ?? [];
+  const investigationLogs = order.investigationLogs ?? [];
+  const itemAvailability = order.itemAvailability ?? {};
+  const hasBlockingRefund = refunds.some((r) => r.status === "pending" || r.status === "uncertain" || r.status === "processed");
+  const canFulfillReviewOrder = canWrite && order.status === "payment_review" && order.paymentStatus === "paid" && !hasBlockingRefund;
+  const canIssueRefund =
+    canRefund &&
+    order.paymentStatus === "paid" &&
+    ["payment_review", "confirmed", "processing", "cancelled"].includes(order.status) &&
+    !refunds.some((r) => r.status === "processed");
+  const canReconcile =
+    canWrite &&
+    (order.status === "payment_review" ||
+      order.paymentStatus === "authorized" ||
+      refunds.some((r) => r.status === "pending" || r.status === "uncertain"));
+
+  async function handleRecoverFulfill() {
+    if (recoveryBusy) return;
+    setRecoveryBusy(true);
+    setError(null);
+    setSuccess(null);
+    try {
+      const res = await fetch(`/api/admin/orders/${encodeURIComponent(order.orderNumber)}/recover`, {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ note: recoveryNote.trim() || undefined }),
+      });
+      const json = await res.json();
+      if (!res.ok) {
+        setError(json.error?.message ?? "Could not recover order for fulfillment.");
+        setRecoveryAction(null);
+        return;
+      }
+      setOrder(json.order as AdminOrderDetailDto);
+      setRecoveryNote("");
+      setRecoveryAction(null);
+      setSuccess("Late-paid order confirmed and inventory committed.");
+    } catch {
+      setError("Unable to reach the server. Please try again.");
+      setRecoveryAction(null);
+    } finally {
+      setRecoveryBusy(false);
+    }
+  }
+
+  async function handleIssueRefund() {
+    if (recoveryBusy || refundReason.trim().length < 3) return;
+    setRecoveryBusy(true);
+    setError(null);
+    setSuccess(null);
+    try {
+      const res = await fetch(`/api/admin/orders/${encodeURIComponent(order.orderNumber)}/refund`, {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ reason: refundReason.trim(), expectedStatus: order.status }),
+      });
+      const json = await res.json();
+      if (!res.ok) {
+        setError(json.error?.message ?? "Could not initiate refund.");
+        setRecoveryAction(null);
+        await refreshOrderDetail();
+        return;
+      }
+      setOrder(json.order as AdminOrderDetailDto);
+      setRefundReason("");
+      setRecoveryAction(null);
+      if (json.refundStatus === "processed") {
+        setSuccess("Full refund processed with Razorpay.");
+      } else if (json.refundStatus === "uncertain") {
+        setSuccess("Refund outcome is uncertain; please reconcile with Razorpay before retrying.");
+      } else {
+        setSuccess("Refund initiated and awaiting Razorpay confirmation.");
+      }
+    } catch {
+      setError("Unable to reach the server. Please try again.");
+      setRecoveryAction(null);
+    } finally {
+      setRecoveryBusy(false);
+    }
+  }
+
+  async function handleReconcile() {
+    if (recoveryBusy) return;
+    setRecoveryBusy(true);
+    setError(null);
+    setSuccess(null);
+    try {
+      const res = await fetch(`/api/admin/orders/${encodeURIComponent(order.orderNumber)}/reconcile`, {
+        method: "POST",
+      });
+      const json = await res.json();
+      if (!res.ok) {
+        setError(json.error?.message ?? "Could not reconcile payment state.");
+        return;
+      }
+      setOrder(json.order as AdminOrderDetailDto);
+      setSuccess("Payment and refund state reconciled with Razorpay.");
+    } catch {
+      setError("Unable to reach the server. Please try again.");
+    } finally {
+      setRecoveryBusy(false);
+    }
+  }
 
   return (
     <div className="space-y-8">
@@ -419,6 +530,148 @@ export default function AdminOrderDetail({
                 ))}
               </ul>
             )}
+
+            {(order.status === "payment_review" || refunds.length > 0 || canIssueRefund || canReconcile) && (
+              <div className="mt-4 space-y-3 border-t border-ink/15 pt-4">
+                <h3 className="text-xs font-semibold uppercase tracking-widest text-ink/75">
+                  Payment Recovery &amp; Refunds
+                </h3>
+
+                {order.status === "payment_review" && (
+                  <div className="border border-ink/15 bg-sand/30 p-3 text-xs">
+                    <p className="font-semibold">Late Payment Review</p>
+                    <p className="mt-1 text-ink/80">
+                      Payment was captured after reservation expiry. Verify live stock below before fulfilling or
+                      issuing a full refund.
+                    </p>
+                    <ul className="mt-2 space-y-1">
+                      {order.items.map((item) => {
+                        const avail = itemAvailability[item.sku];
+                        return (
+                          <li key={item.sku} className="flex justify-between gap-2">
+                            <span>
+                              {item.sku} (need {item.quantity})
+                            </span>
+                            <span className="tabular-nums">
+                              {avail ? `avail ${avail.available} / on-hand ${avail.onHand}` : "unknown"}
+                            </span>
+                          </li>
+                        );
+                      })}
+                    </ul>
+                  </div>
+                )}
+
+                {refunds.length > 0 && (
+                  <ul className="space-y-2">
+                    {refunds.map((ref) => (
+                      <li key={ref.publicId} className="border border-ink/15 p-2.5 text-xs">
+                        <div className="flex items-center justify-between font-semibold">
+                          <span>Full Refund ({formatMoney(ref.amountPaise)})</span>
+                          <Badge
+                            tone={
+                              ref.status === "processed"
+                                ? "success"
+                                : ref.status === "failed"
+                                  ? "error"
+                                  : "gold"
+                            }
+                          >
+                            {ref.status}
+                          </Badge>
+                        </div>
+                        {ref.providerRefundId && <p className="mt-1 text-ink/75">Refund ref: {ref.providerRefundId}</p>}
+                        {ref.reason && <p className="mt-0.5 text-ink/75">Reason: {ref.reason}</p>}
+                        {ref.failureReason && <p className="mt-0.5 text-error">{ref.failureReason}</p>}
+                      </li>
+                    ))}
+                  </ul>
+                )}
+
+                {canFulfillReviewOrder && (
+                  <div className="space-y-2">
+                    <TextAreaField
+                      id="order-recover-note"
+                      label="Fulfillment note"
+                      maxLength={255}
+                      rows={2}
+                      value={recoveryNote}
+                      onChange={(e) => setRecoveryNote(e.target.value)}
+                      placeholder="Optional note for late-payment fulfillment"
+                      disabled={recoveryBusy}
+                    />
+                    <Button
+                      className="w-full"
+                      onClick={() => setRecoveryAction("recover")}
+                      disabled={recoveryBusy}
+                    >
+                      Fulfill with available stock
+                    </Button>
+                  </div>
+                )}
+
+                {canIssueRefund && (
+                  <div className="space-y-2">
+                    <TextAreaField
+                      id="order-refund-reason"
+                      label="Full refund reason"
+                      maxLength={255}
+                      rows={2}
+                      value={refundReason}
+                      onChange={(e) => setRefundReason(e.target.value)}
+                      placeholder="Required reason for full Razorpay refund"
+                      disabled={recoveryBusy}
+                    />
+                    <Button
+                      variant="outline"
+                      className="w-full"
+                      onClick={() => setRecoveryAction("refund")}
+                      disabled={recoveryBusy || refundReason.trim().length < 3}
+                    >
+                      Issue full refund ({formatMoney(order.totalPaise)})
+                    </Button>
+                  </div>
+                )}
+
+                {canReconcile && (
+                  <Button
+                    variant="outline"
+                    className="w-full"
+                    onClick={() => void handleReconcile()}
+                    disabled={recoveryBusy}
+                  >
+                    {recoveryBusy ? "Reconciling…" : "Reconcile with Razorpay"}
+                  </Button>
+                )}
+              </div>
+            )}
+
+            {(paymentEvents.length > 0 || investigationLogs.length > 0) && (
+              <div className="mt-4 space-y-2 border-t border-ink/15 pt-4 text-xs">
+                <h3 className="font-semibold uppercase tracking-widest text-ink/75">
+                  Gateway Events &amp; Investigation
+                </h3>
+                {paymentEvents.map((ev) => (
+                  <div key={ev.providerEventId} className="border border-ink/10 p-2">
+                    <div className="flex justify-between font-medium">
+                      <span>{ev.eventType}</span>
+                      <span>
+                        {ev.status} ({ev.attempts}x)
+                      </span>
+                    </div>
+                    {ev.lastError && <p className="mt-0.5 text-error">{ev.lastError}</p>}
+                  </div>
+                ))}
+                {investigationLogs.map((log, i) => (
+                  <div key={`${log.action}-${i}`} className="border border-ink/10 bg-sand/20 p-2">
+                    <p className="font-medium">{log.action}</p>
+                    {log.metadata && (
+                      <p className="mt-0.5 break-all text-ink/75">{JSON.stringify(log.metadata)}</p>
+                    )}
+                  </div>
+                ))}
+              </div>
+            )}
           </section>
 
           {/* Inventory Reservations */}
@@ -473,6 +726,29 @@ export default function AdminOrderDetail({
         }
         confirmLabel={submitting ? "Updating…" : "Confirm update"}
         busy={submitting}
+      />
+
+      <ConfirmDialog
+        open={recoveryAction !== null}
+        onClose={() => {
+          if (!recoveryBusy) setRecoveryAction(null);
+        }}
+        onConfirm={() => {
+          if (recoveryAction === "recover") void handleRecoverFulfill();
+          if (recoveryAction === "refund") void handleIssueRefund();
+        }}
+        title={
+          recoveryAction === "refund"
+            ? `Issue full refund of ${formatMoney(order.totalPaise)}?`
+            : `Fulfill late-paid order ${order.orderNumber}?`
+        }
+        description={
+          recoveryAction === "refund"
+            ? `This will initiate a full Razorpay refund for ${order.orderNumber}. Reason: "${refundReason.trim()}".`
+            : `This will atomically decrement on-hand inventory and confirm ${order.orderNumber}.`
+        }
+        confirmLabel={recoveryBusy ? "Processing…" : recoveryAction === "refund" ? "Confirm refund" : "Confirm fulfillment"}
+        busy={recoveryBusy}
       />
     </div>
   );

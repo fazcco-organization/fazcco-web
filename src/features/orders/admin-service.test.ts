@@ -17,6 +17,7 @@ vi.mock("@/features/coupons/service", () => ({
 }));
 
 vi.mock("@/features/admin/audit", () => ({
+  recordAdminAuditLog: vi.fn(async () => undefined),
   recordAdminAuditLogInTx: (...args: unknown[]) => mockRecordAdminAuditLogInTx(...args),
 }));
 
@@ -139,7 +140,13 @@ function createTransitionMockDb(opts: {
         if (table === adminUsers) {
           return { where: vi.fn(async () => []) };
         }
-        return { where: vi.fn(async () => []) };
+        return {
+          innerJoin: vi.fn(() => ({ where: vi.fn(async () => []) })),
+          where: vi.fn(() => ({
+            orderBy: vi.fn(async () => []),
+            then: (resolve: (v: unknown[]) => void) => resolve([]),
+          })),
+        };
       }),
     })),
   };
@@ -289,7 +296,13 @@ describe("admin order service", () => {
           if (table === adminUsers) {
             return { where: vi.fn(async () => [{ publicId: "01ADMIN001", name: "Priya Admin" }]) };
           }
-          return { where: vi.fn(async () => []) };
+          return {
+            innerJoin: vi.fn(() => ({ where: vi.fn(async () => []) })),
+            where: vi.fn(() => ({
+              orderBy: vi.fn(async () => []),
+              then: (resolve: (v: unknown[]) => void) => resolve([]),
+            })),
+          };
         }),
       })),
     } as unknown as FazccoDb;
