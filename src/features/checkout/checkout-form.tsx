@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import { Button, LinkButton } from "@/components/ui/button";
 import { SelectField, TextField, TextAreaField } from "@/components/ui/fields";
 import Icon from "@/components/ui/icon";
+import { getDistrictsForState } from "@/config/india-districts";
 import { INDIA_STATES } from "@/config/india-states";
 import { useBag } from "@/features/cart/bag-context";
 import { BagLines, BagPending, EmptyBag, OrderSummary, type QuoteSummary } from "@/features/cart/bag-parts";
@@ -66,6 +67,7 @@ export default function CheckoutForm({ razorpayConfigured = false }: { razorpayC
   const idempotencyKeyRef = useRef<string>("");
 
   const [stateCode, setStateCode] = useState("");
+  const [district, setDistrict] = useState("");
   const [couponInput, setCouponInput] = useState("");
   const [appliedCoupon, setAppliedCoupon] = useState<string | null>(null);
   const [couponMessage, setCouponMessage] = useState<string | null>(null);
@@ -129,6 +131,7 @@ export default function CheckoutForm({ razorpayConfigured = false }: { razorpayC
     return () => controller.abort();
   }, [bag.hydrated, bag.lines, stateCode, appliedCoupon]);
 
+  const districtOptions = stateCode ? getDistrictsForState(stateCode) : [];
   const activeQuote = stateCode && bag.lines.length > 0 ? quote : null;
   const activeQuoteError = stateCode && bag.lines.length > 0 ? quoteError : null;
 
@@ -146,7 +149,6 @@ export default function CheckoutForm({ razorpayConfigured = false }: { razorpayC
     const line1 = String(form.get("address1") ?? "").trim();
     const line2 = String(form.get("address2") ?? "").trim();
     const city = String(form.get("city") ?? "").trim();
-    const district = String(form.get("district") ?? "").trim();
     const pincode = String(form.get("pincode") ?? "").trim();
     const notes = String(form.get("notes") ?? "").trim();
 
@@ -286,13 +288,34 @@ export default function CheckoutForm({ razorpayConfigured = false }: { razorpayC
             autoComplete="address-level1"
             required
             value={stateCode}
-            onChange={(e) => setStateCode(e.target.value)}
+            onChange={(e) => {
+              setStateCode(e.target.value);
+              setDistrict("");
+            }}
             hint="Your state determines the shipping charge."
           >
             <option value="" disabled>Select state</option>
             {INDIA_STATES.map(([code, name]) => <option key={code} value={code}>{name}</option>)}
           </SelectField>
-          <TextField id="district" name="district" label="District" required autoComplete="off" />
+          <SelectField
+            id="district"
+            name="district"
+            label="District"
+            required
+            disabled={!stateCode}
+            value={district}
+            onChange={(e) => setDistrict(e.target.value)}
+            hint={stateCode ? undefined : "Select a state first."}
+          >
+            <option value="" disabled>
+              {stateCode ? "Select district" : "Select state first"}
+            </option>
+            {districtOptions.map((d) => (
+              <option key={d} value={d}>
+                {d}
+              </option>
+            ))}
+          </SelectField>
           <TextAreaField id="notes" name="notes" label="Delivery notes" rows={3} maxLength={300} className="sm:col-span-2" />
         </Section>
 
