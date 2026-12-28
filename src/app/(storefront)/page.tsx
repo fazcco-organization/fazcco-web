@@ -29,12 +29,12 @@ export default async function HomePage() {
     <div className="bg-[#eeece7] text-olive">
       <section
         aria-labelledby="hero-title"
-        className="relative isolate aspect-[1.1] min-h-[300px] max-h-[88svh] overflow-hidden bg-[#75523e] sm:aspect-auto sm:h-[min(62.5vw,100svh)] sm:min-h-[520px]"
+        className="relative isolate h-[100svh] min-h-[540px] w-full overflow-hidden bg-[#75523e]"
       >
-        <Photo src={EDITORIAL_IMAGES.eye} alt="" priority sizes="100vw" className="absolute inset-0 -z-20" imgClassName="object-[center_41%]" />
+        <Photo src={EDITORIAL_IMAGES.eye} alt="" priority sizes="100vw" className="absolute inset-0 -z-20" imgClassName="object-cover object-[center_42%]" />
         <h1
           id="hero-title"
-          className="absolute inset-x-[3.5%] bottom-[clamp(16px,4%,36px)] text-center font-brand text-[clamp(3.25rem,min(15.5vw,21svh),13.5rem)] font-semibold uppercase leading-[0.82] tracking-[0.02em] text-[#fffaf0] drop-shadow-[0_4px_24px_rgba(32,18,10,0.45)] select-none"
+          className="absolute inset-x-[4%] bottom-[clamp(20px,4.5vh,48px)] text-center font-brand text-[clamp(3.5rem,17vw,20.5rem)] font-semibold uppercase leading-[0.82] tracking-[0.02em] text-[#fffaf0] drop-shadow-[0_4px_24px_rgba(32,18,10,0.45)] select-none"
         >
           FAZCCO
         </h1>
