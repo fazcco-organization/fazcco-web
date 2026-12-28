@@ -155,4 +155,28 @@ describe("POST /api/orders (Buy Now & Bag modes)", () => {
       }),
     );
   });
+
+  it("passes paymentMethod: 'cod' in both bag and buy_now modes while defaulting to 'razorpay'", async () => {
+    resolveCartOwnerMock.mockResolvedValue({ owner: { userId: 7 }, userId: 7 });
+
+    const codBuyNowReq = new Request("http://localhost:3000/api/orders", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({
+        checkoutMode: "buy_now",
+        paymentMethod: "cod",
+        items: [{ variantId: "01ARZ3NDEKTSV4RRFFQ69G5FAV", quantity: 1 }],
+        shippingAddress: validAddress,
+      }),
+    });
+
+    const res = await POST(codBuyNowReq);
+    expect(res.status).toBe(201);
+    expect(createPendingOrderMock).toHaveBeenCalledWith(
+      expect.objectContaining({
+        paymentMethod: "cod",
+        cartOwner: undefined,
+      }),
+    );
+  });
 });

@@ -47,6 +47,7 @@ export async function POST(req: Request) {
     const result = await createPendingOrder({
       items: items ?? [],
       shippingAddress: body.shippingAddress,
+      paymentMethod: body.paymentMethod,
       couponCode,
       customerNotes: body.customerNotes,
       idempotencyKey,

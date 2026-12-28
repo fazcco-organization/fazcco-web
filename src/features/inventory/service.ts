@@ -125,6 +125,57 @@ export async function releaseOrderReservationsInTx(
 }
 
 /**
+ * Idempotently restores committed stock when a confirmed COD order is cancelled.
+ * Uses a conditional `status = 'committed'` update so concurrent or repeated cancellations
+ * can never double-restock `inventory.on_hand`.
+ */
+export async function restockCommittedOrderReservationsInTx(
+  tx: DbExecutor,
+  orderId: number,
+  note = "Committed stock restored on order cancellation",
+  actorAdminId?: number | null,
+): Promise<number> {
+  const committedRows = await tx
+    .select()
+    .from(inventoryReservations)
+    .where(and(eq(inventoryReservations.orderId, orderId), eq(inventoryReservations.status, "committed")));
+
+  const now = new Date();
+  let restockedCount = 0;
+
+  for (const res of committedRows.sort((a, b) => a.variantId - b.variantId)) {
+    const [upd] = await tx
+      .update(inventoryReservations)
+      .set({ status: "released", releasedAt: now })
+      .where(and(eq(inventoryReservations.id, res.id), eq(inventoryReservations.status, "committed")));
+
+    if (upd.affectedRows !== 1) continue;
+
+    await tx
+      .update(inventory)
+      .set({
+        onHand: sql`${inventory.onHand} + ${res.quantity}`,
+        updatedAt: now,
+      })
+      .where(eq(inventory.variantId, res.variantId));
+
+    await tx.insert(inventoryMovements).values({
+      variantId: res.variantId,
+      delta: res.quantity,
+      reason: "order_cancelled_restock",
+      referenceType: "order",
+      referenceId: String(orderId),
+      note,
+      actorAdminId: actorAdminId ?? null,
+    });
+
+    restockedCount++;
+  }
+
+  return restockedCount;
+}
+
+/**
  * Atomically commits all active stock reservations for an order inside an active transaction.
  * Fails closed if any reservation is non-active, expired, duplicated, missing, or mismatched
  * against the immutable `order_items` quantities.

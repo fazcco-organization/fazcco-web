@@ -77,6 +77,7 @@ export default function CheckoutForm({
 
   const [stateCode, setStateCode] = useState("");
   const [district, setDistrict] = useState("");
+  const [paymentMethod, setPaymentMethod] = useState<"razorpay" | "cod">("razorpay");
   const [couponInput, setCouponInput] = useState("");
   const [appliedCoupon, setAppliedCoupon] = useState<string | null>(null);
   const [couponMessage, setCouponMessage] = useState<string | null>(null);
@@ -91,6 +92,12 @@ export default function CheckoutForm({
       idempotencyKeyRef.current = typeof crypto !== "undefined" && crypto.randomUUID ? crypto.randomUUID() : `chk-${fallbackKey}-${Date.now()}`;
     }
   }, [fallbackKey]);
+
+  function handlePaymentMethodChange(next: "razorpay" | "cod") {
+    setPaymentMethod(next);
+    idempotencyKeyRef.current =
+      typeof crypto !== "undefined" && crypto.randomUUID ? crypto.randomUUID() : `chk-${fallbackKey}-${Date.now()}`;
+  }
 
   useEffect(() => {
     if (!ready || checkoutLines.length === 0 || !stateCode) {
@@ -171,6 +178,7 @@ export default function CheckoutForm({
         },
         body: JSON.stringify({
           checkoutMode: isBuyNow ? "buy_now" : "bag",
+          paymentMethod,
           items: checkoutLines.map((l) => ({ variantId: l.variantId, quantity: l.quantity })),
           shippingAddress: {
             fullName,
@@ -197,6 +205,12 @@ export default function CheckoutForm({
       const orderNumber: string = orderData.order.orderNumber;
       const trackingToken: string | null = orderData.trackingToken ?? null;
       const tokenQuery = trackingToken ? `&token=${encodeURIComponent(trackingToken)}` : "";
+
+      if (paymentMethod === "cod") {
+        if (!isBuyNow) bag.clear();
+        router.push(`/checkout/success?order=${encodeURIComponent(orderNumber)}${tokenQuery}`);
+        return;
+      }
 
       if (!razorpayConfigured) {
         if (!isBuyNow) bag.clear();
@@ -374,14 +388,42 @@ export default function CheckoutForm({
         </Section>
 
         <Section n={4} title="Payment">
-          <label className="flex min-h-14 items-start gap-3 border border-olive bg-white/50 p-4 sm:col-span-2">
-            <input type="radio" name="payment" value="razorpay" defaultChecked className="mt-1 size-5 accent-olive" />
+          <label
+            className={`flex min-h-14 cursor-pointer items-start gap-3 border p-4 sm:col-span-2 ${paymentMethod === "razorpay" ? "border-olive bg-white/50" : "border-ink/20 bg-white/25"}`}
+          >
+            <input
+              type="radio"
+              name="payment"
+              value="razorpay"
+              checked={paymentMethod === "razorpay"}
+              onChange={() => handlePaymentMethodChange("razorpay")}
+              className="mt-1 size-5 accent-olive"
+            />
             <span>
               <span className="block font-semibold">Pay online (Razorpay)</span>
               <span className="block text-sm">
                 {razorpayConfigured
                   ? "UPI, cards and net banking, processed securely by Razorpay after your server-calculated order total is confirmed."
                   : "Razorpay credentials are not yet configured in this environment. Placing an order will create a pending order awaiting payment configuration."}
+              </span>
+            </span>
+          </label>
+
+          <label
+            className={`flex min-h-14 cursor-pointer items-start gap-3 border p-4 sm:col-span-2 ${paymentMethod === "cod" ? "border-olive bg-white/50" : "border-ink/20 bg-white/25"}`}
+          >
+            <input
+              type="radio"
+              name="payment"
+              value="cod"
+              checked={paymentMethod === "cod"}
+              onChange={() => handlePaymentMethodChange("cod")}
+              className="mt-1 size-5 accent-olive"
+            />
+            <span>
+              <span className="block font-semibold">Cash on Delivery (COD)</span>
+              <span className="block text-sm">
+                Pay in cash or UPI at your doorstep. Payment due on delivery.
               </span>
             </span>
           </label>
@@ -394,7 +436,14 @@ export default function CheckoutForm({
         )}
 
         <Button type="submit" className="w-full" disabled={submitting || quoteLoading}>
-          {submitting ? "Processing…" : razorpayConfigured ? "Place order and pay" : "Place pending order"} <Icon name="arrow" />
+          {submitting
+            ? "Processing…"
+            : paymentMethod === "cod"
+              ? "Place COD order"
+              : razorpayConfigured
+                ? "Place order and pay"
+                : "Place pending order"}{" "}
+          <Icon name="arrow" />
         </Button>
 
         <p className="text-sm">

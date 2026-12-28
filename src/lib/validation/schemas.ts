@@ -152,6 +152,7 @@ export const checkoutQuoteSchema = z.object({
 export const createOrderSchema = z
   .object({
     checkoutMode: z.enum(["bag", "buy_now"]).default("bag"),
+    paymentMethod: z.enum(["razorpay", "cod"]).default("razorpay"),
     shippingAddress: shippingAddressSchema,
     couponCode: z
       .string()

@@ -2,7 +2,7 @@ import "server-only";
 import { and, asc, desc, eq, gte, inArray, like, lte, or, sql, type SQL } from "drizzle-orm";
 import { recordAdminAuditLog, recordAdminAuditLogInTx } from "@/features/admin/audit";
 import { releaseCouponUsageInTx } from "@/features/coupons/service";
-import { commitOrderReservationsInTx, releaseOrderReservationsInTx } from "@/features/inventory/service";
+import { commitOrderReservationsInTx, releaseOrderReservationsInTx, restockCommittedOrderReservationsInTx } from "@/features/inventory/service";
 import { applyVerifiedRefundOutcome, reconcileOrderPaymentAndRefunds } from "@/features/payments/service";
 import { classifyDbError, getDb, withTransaction, type FazccoDb } from "@/lib/db";
 import {
@@ -656,6 +656,21 @@ export async function transitionAdminOrderStatus(
           "released",
           trimmedNote ?? "Order cancelled by admin prior to confirmation",
         );
+      } else if (order.status !== "pending_payment" && input.toStatus === "cancelled" && order.paymentStatus === "pending") {
+        const codPayments = await tx
+          .select({ id: payments.id })
+          .from(payments)
+          .where(and(eq(payments.orderId, order.id), eq(payments.provider, "cod")))
+          .limit(1);
+        if (codPayments[0]) {
+          await restockCommittedOrderReservationsInTx(
+            tx,
+            order.id,
+            trimmedNote ?? "COD order cancelled by admin; committed stock restored",
+            actor.adminId,
+          );
+          await releaseCouponUsageInTx(tx, order.id);
+        }
       }
 
       const updateWhere =
@@ -928,8 +943,12 @@ export async function initiateAdminOrderRefund(
         .limit(1)
         .for("update");
       const payment = paymentRows[0];
+      if (payment && payment.provider !== "razorpay") {
+        throw new ConflictError("Cash on Delivery orders cannot be refunded through Razorpay.");
+      }
       if (
         !payment ||
+        payment.provider !== "razorpay" ||
         !payment.providerPaymentId ||
         payment.amountPaise !== order.totalPaise ||
         payment.currency !== order.currency

@@ -1,12 +1,12 @@
 import { and, desc, eq } from "drizzle-orm";
 import { clearCartInTx, computeCheckoutQuote, type CartOwner } from "@/features/cart/service";
 import { claimCouponUsageInTx } from "@/features/coupons/service";
-import { releaseExpiredReservations, reserveInventoryForOrder } from "@/features/inventory/service";
+import { commitOrderReservationsInTx, releaseExpiredReservations, reserveInventoryForOrder } from "@/features/inventory/service";
 import { getStateName } from "@/features/shipping/service";
 import { enforceRateLimit } from "@/lib/auth/rate-limit";
 import { generateOpaqueToken, sha256Hex } from "@/lib/auth/tokens";
 import { getDb, isDuplicateKeyError, withTransaction, type FazccoDb } from "@/lib/db";
-import { orderAddresses, orderItems, orders, orderStatusHistory, type OrderStatus, type PaymentStatus } from "@/lib/db/schema";
+import { orderAddresses, orderItems, orders, orderStatusHistory, payments, type OrderStatus, type PaymentStatus } from "@/lib/db/schema";
 import { getServerEnv } from "@/lib/env";
 import { ConflictError, InsufficientStockError, NotFoundError, ValidationError } from "@/lib/errors";
 import { ulid } from "@/lib/ulid";
@@ -26,6 +26,7 @@ export type OrderAddressInput = {
 export type CreatePendingOrderInput = {
   items: { variantId: string; quantity: number }[];
   shippingAddress: OrderAddressInput;
+  paymentMethod?: "razorpay" | "cod";
   couponCode?: string | null;
   customerNotes?: string;
   idempotencyKey?: string;
@@ -180,8 +181,11 @@ export async function createPendingOrder(
     throw new ValidationError("Your bag is empty.");
   }
 
+  const paymentMethod = input.paymentMethod ?? "razorpay";
+  const isCod = paymentMethod === "cod";
+
   const scopedIdempotencyKey = input.idempotencyKey?.trim()
-    ? `${input.userId ? `u:${input.userId}` : `g:${sha256Hex(email).slice(0, 16)}`}:${input.idempotencyKey.trim()}`
+    ? `${input.userId ? `u:${input.userId}` : `g:${sha256Hex(email).slice(0, 16)}`}:${paymentMethod}:${input.idempotencyKey.trim()}`
     : null;
 
   if (scopedIdempotencyKey) {
@@ -210,7 +214,9 @@ export async function createPendingOrder(
       );
 
       const now = new Date();
-      const reservationExpiresAt = new Date(now.getTime() + ttlMinutes * 60_000);
+      const reservationWindowEnd = new Date(now.getTime() + ttlMinutes * 60_000);
+      const reservationExpiresAt = isCod ? null : reservationWindowEnd;
+      const initialStatus: OrderStatus = isCod ? "confirmed" : "pending_payment";
       const orderNumber = generateOrderNumber(now);
 
       const inserted = await tx
@@ -223,7 +229,7 @@ export async function createPendingOrder(
           userId: input.userId ?? null,
           guestEmail: email,
           guestPhone: input.shippingAddress.phone.trim(),
-          status: "pending_payment",
+          status: initialStatus,
           paymentStatus: "pending",
           currency: "INR",
           subtotalPaise: quote.totals.subtotalPaise,
@@ -247,8 +253,28 @@ export async function createPendingOrder(
         tx,
         quote.items.map((l) => ({ variantId: l.internalVariantId, quantity: l.quantity, productName: l.name })),
         orderId,
-        reservationExpiresAt,
+        reservationWindowEnd,
       );
+
+      if (isCod) {
+        await commitOrderReservationsInTx(tx, {
+          orderId,
+          expectedItems: quote.items.map((l) => ({
+            variantId: l.internalVariantId,
+            quantity: l.quantity,
+          })),
+          now,
+        });
+
+        await tx.insert(payments).values({
+          publicId: ulid(now.getTime()),
+          orderId,
+          provider: "cod",
+          amountPaise: quote.totals.totalPaise,
+          currency: "INR",
+          status: "pending",
+        });
+      }
 
       // Claim coupon usage atomically inside the same transaction
       if (quote.coupon) {
@@ -297,8 +323,8 @@ export async function createPendingOrder(
       await tx.insert(orderStatusHistory).values({
         orderId,
         fromStatus: null,
-        toStatus: "pending_payment",
-        note: "Order created; awaiting payment verification",
+        toStatus: initialStatus,
+        note: isCod ? "COD order confirmed; payment due on delivery" : "Order created; awaiting payment verification",
         actorType: input.userId ? "customer" : "system",
         actorId: input.userId ? String(input.userId) : null,
       });
