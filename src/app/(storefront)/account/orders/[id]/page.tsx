@@ -106,6 +106,44 @@ export default async function AccountOrderDetailPage({ params }: { params: Promi
             </dl>
           </section>
 
+          {(order.courierName || order.trackingId || order.trackingUrl || order.estimatedDeliveryDate) && (
+            <section className="border border-ink/20 bg-white/50 p-5 sm:p-6">
+              <h2 className="font-display text-2xl">Shipping &amp; Tracking</h2>
+              <dl className="mt-3 space-y-1.5 text-sm">
+                {order.courierName && (
+                  <div>
+                    <dt className="inline text-ink/75">Courier: </dt>
+                    <dd className="inline font-semibold">{order.courierName}</dd>
+                  </div>
+                )}
+                {order.trackingId && (
+                  <div>
+                    <dt className="inline text-ink/75">Tracking ID: </dt>
+                    <dd className="inline font-mono text-xs font-semibold">{order.trackingId}</dd>
+                  </div>
+                )}
+                {order.estimatedDeliveryDate && (
+                  <div>
+                    <dt className="inline text-ink/75">Estimated Delivery: </dt>
+                    <dd className="inline">{order.estimatedDeliveryDate}</dd>
+                  </div>
+                )}
+                {order.trackingUrl && (
+                  <div className="pt-1">
+                    <a
+                      href={order.trackingUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="font-semibold text-olive underline"
+                    >
+                      Track shipment with courier
+                    </a>
+                  </div>
+                )}
+              </dl>
+            </section>
+          )}
+
           {order.shippingAddress && (
             <section className="border border-ink/20 bg-white/50 p-5 sm:p-6">
               <h2 className="font-display text-2xl">Shipping address</h2>
