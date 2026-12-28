@@ -149,26 +149,37 @@ export const checkoutQuoteSchema = z.object({
     .optional(),
 });
 
-export const createOrderSchema = z.object({
-  shippingAddress: shippingAddressSchema,
-  couponCode: z
-    .string()
-    .trim()
-    .max(64)
-    .optional()
-    .transform((v) => (v ? v.toUpperCase() : undefined)),
-  customerNotes: z.string().trim().max(500).optional().or(z.literal("")).transform((v) => v || undefined),
-  idempotencyKey: z.string().trim().min(8).max(128).optional(),
-  items: z
-    .array(
-      z.object({
-        variantId: z.string().trim().min(1).max(64),
-        quantity: z.number().int().min(1).max(MAX_LINE_QUANTITY),
-      }),
-    )
-    .max(50)
-    .optional(),
-});
+export const createOrderSchema = z
+  .object({
+    checkoutMode: z.enum(["bag", "buy_now"]).default("bag"),
+    shippingAddress: shippingAddressSchema,
+    couponCode: z
+      .string()
+      .trim()
+      .max(64)
+      .optional()
+      .transform((v) => (v ? v.toUpperCase() : undefined)),
+    customerNotes: z.string().trim().max(500).optional().or(z.literal("")).transform((v) => v || undefined),
+    idempotencyKey: z.string().trim().min(8).max(128).optional(),
+    items: z
+      .array(
+        z.object({
+          variantId: z.string().trim().min(1).max(64),
+          quantity: z.number().int().min(1).max(MAX_LINE_QUANTITY),
+        }),
+      )
+      .max(50)
+      .optional(),
+  })
+  .superRefine((data, ctx) => {
+    if (data.checkoutMode === "buy_now" && (!data.items || data.items.length === 0)) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ["items"],
+        message: "Buy Now checkout requires at least one item.",
+      });
+    }
+  });
 
 export const trackOrderSchema = z
   .object({

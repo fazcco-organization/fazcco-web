@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useId, useRef, useState } from "react";
+import { useEffect, useId, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Button, LinkButton } from "@/components/ui/button";
@@ -8,7 +8,7 @@ import { SelectField, TextField, TextAreaField } from "@/components/ui/fields";
 import Icon from "@/components/ui/icon";
 import { getDistrictsForState } from "@/config/india-districts";
 import { INDIA_STATES } from "@/config/india-states";
-import { useBag } from "@/features/cart/bag-context";
+import { useBag, type BagLine } from "@/features/cart/bag-context";
 import { BagLines, BagPending, EmptyBag, OrderSummary, type QuoteSummary } from "@/features/cart/bag-parts";
 
 type RazorpaySuccessResponse = {
@@ -60,11 +60,20 @@ function Section({ n, title, children }: { n: number; title: string; children: R
   );
 }
 
-export default function CheckoutForm({ razorpayConfigured = false }: { razorpayConfigured?: boolean }) {
+export default function CheckoutForm({
+  razorpayConfigured = false,
+  buyNowItem = null,
+}: {
+  razorpayConfigured?: boolean;
+  buyNowItem?: BagLine | null;
+}) {
   const bag = useBag();
   const router = useRouter();
   const fallbackKey = useId();
   const idempotencyKeyRef = useRef<string>("");
+  const isBuyNow = Boolean(buyNowItem);
+  const checkoutLines = useMemo(() => (buyNowItem ? [buyNowItem] : bag.lines), [buyNowItem, bag.lines]);
+  const ready = isBuyNow || bag.hydrated;
 
   const [stateCode, setStateCode] = useState("");
   const [district, setDistrict] = useState("");
@@ -84,7 +93,7 @@ export default function CheckoutForm({ razorpayConfigured = false }: { razorpayC
   }, [fallbackKey]);
 
   useEffect(() => {
-    if (!bag.hydrated || bag.lines.length === 0 || !stateCode) {
+    if (!ready || checkoutLines.length === 0 || !stateCode) {
       return;
     }
 
@@ -101,7 +110,7 @@ export default function CheckoutForm({ razorpayConfigured = false }: { razorpayC
       headers: { "Content-Type": "application/json" },
       signal: controller.signal,
       body: JSON.stringify({
-        items: bag.lines.map((l) => ({ variantId: l.variantId, quantity: l.quantity })),
+        items: checkoutLines.map((l) => ({ variantId: l.variantId, quantity: l.quantity })),
         stateCode,
         couponCode: appliedCoupon ?? undefined,
       }),
@@ -129,14 +138,14 @@ export default function CheckoutForm({ razorpayConfigured = false }: { razorpayC
       .finally(() => setQuoteLoading(false));
 
     return () => controller.abort();
-  }, [bag.hydrated, bag.lines, stateCode, appliedCoupon]);
+  }, [ready, checkoutLines, stateCode, appliedCoupon]);
 
   const districtOptions = stateCode ? getDistrictsForState(stateCode) : [];
-  const activeQuote = stateCode && bag.lines.length > 0 ? quote : null;
-  const activeQuoteError = stateCode && bag.lines.length > 0 ? quoteError : null;
+  const activeQuote = stateCode && checkoutLines.length > 0 ? quote : null;
+  const activeQuoteError = stateCode && checkoutLines.length > 0 ? quoteError : null;
 
-  if (!bag.hydrated) return <BagPending />;
-  if (bag.lines.length === 0) return <EmptyBag />;
+  if (!ready) return <BagPending />;
+  if (checkoutLines.length === 0) return <EmptyBag />;
 
   async function handleSubmit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -161,7 +170,8 @@ export default function CheckoutForm({ razorpayConfigured = false }: { razorpayC
           "Idempotency-Key": idempotencyKeyRef.current,
         },
         body: JSON.stringify({
-          items: bag.lines.map((l) => ({ variantId: l.variantId, quantity: l.quantity })),
+          checkoutMode: isBuyNow ? "buy_now" : "bag",
+          items: checkoutLines.map((l) => ({ variantId: l.variantId, quantity: l.quantity })),
           shippingAddress: {
             fullName,
             phone,
@@ -189,7 +199,7 @@ export default function CheckoutForm({ razorpayConfigured = false }: { razorpayC
       const tokenQuery = trackingToken ? `&token=${encodeURIComponent(trackingToken)}` : "";
 
       if (!razorpayConfigured) {
-        bag.clear();
+        if (!isBuyNow) bag.clear();
         router.push(`/checkout/pending?order=${encodeURIComponent(orderNumber)}${tokenQuery}`);
         return;
       }
@@ -236,7 +246,7 @@ export default function CheckoutForm({ razorpayConfigured = false }: { razorpayC
               router.push(`/checkout/pending?order=${encodeURIComponent(orderNumber)}${tokenQuery}`);
               return;
             }
-            bag.clear();
+            if (!isBuyNow) bag.clear();
             router.push(`/checkout/success?order=${encodeURIComponent(orderNumber)}${tokenQuery}`);
           } catch {
             router.push(`/checkout/pending?order=${encodeURIComponent(orderNumber)}${tokenQuery}`);
@@ -395,9 +405,15 @@ export default function CheckoutForm({ razorpayConfigured = false }: { razorpayC
       </form>
 
       <aside aria-label="Order summary" className="lg:sticky lg:top-6">
-        <OrderSummary quote={activeQuote} quoteLoading={quoteLoading}>
-          <div className="mt-5 border-t border-ink/15 pt-5"><BagLines editable={false} /></div>
-          <LinkButton href="/cart" variant="outline" className="mt-2 w-full">Edit bag</LinkButton>
+        <OrderSummary quote={activeQuote} quoteLoading={quoteLoading} lines={checkoutLines}>
+          <div className="mt-5 border-t border-ink/15 pt-5"><BagLines editable={false} lines={checkoutLines} /></div>
+          {buyNowItem ? (
+            <LinkButton href={`/products/${encodeURIComponent(buyNowItem.productSlug)}`} variant="outline" className="mt-2 w-full">
+              Back to product
+            </LinkButton>
+          ) : (
+            <LinkButton href="/cart" variant="outline" className="mt-2 w-full">Edit bag</LinkButton>
+          )}
         </OrderSummary>
       </aside>
     </div>
