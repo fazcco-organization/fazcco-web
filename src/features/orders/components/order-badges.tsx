@@ -9,6 +9,7 @@ export function orderStatusTone(status: OrderStatus): BadgeTone {
     case "refunded":
       return "error";
     case "pending_payment":
+    case "payment_review":
       return "gold";
     case "shipped":
     case "out_for_delivery":

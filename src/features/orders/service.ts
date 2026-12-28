@@ -1,14 +1,14 @@
 import { and, desc, eq } from "drizzle-orm";
 import { clearCartInTx, computeCheckoutQuote, type CartOwner } from "@/features/cart/service";
 import { claimCouponUsageInTx } from "@/features/coupons/service";
-import { reserveInventoryForOrder } from "@/features/inventory/service";
+import { releaseExpiredReservations, reserveInventoryForOrder } from "@/features/inventory/service";
 import { getStateName } from "@/features/shipping/service";
 import { enforceRateLimit } from "@/lib/auth/rate-limit";
 import { generateOpaqueToken, sha256Hex } from "@/lib/auth/tokens";
 import { getDb, isDuplicateKeyError, withTransaction, type FazccoDb } from "@/lib/db";
 import { orderAddresses, orderItems, orders, orderStatusHistory, type OrderStatus, type PaymentStatus } from "@/lib/db/schema";
 import { getServerEnv } from "@/lib/env";
-import { ConflictError, NotFoundError, ValidationError } from "@/lib/errors";
+import { ConflictError, InsufficientStockError, NotFoundError, ValidationError } from "@/lib/errors";
 import { ulid } from "@/lib/ulid";
 
 export type OrderAddressInput = {
@@ -195,8 +195,8 @@ export async function createPendingOrder(
   const trackingToken = generateOpaqueToken(24);
   const trackingTokenHash = sha256Hex(trackingToken);
 
-  try {
-    const createdOrderId = await withTransaction(async (tx) => {
+  const executeCreateOrderTx = () =>
+    withTransaction(async (tx) => {
       const quote = await computeCheckoutQuote(
         {
           items: normalizedItems,
@@ -204,6 +204,7 @@ export async function createPendingOrder(
           couponCode: input.couponCode,
           userId: input.userId ?? null,
           guestEmail: email,
+          allowLazyCleanup: false,
         },
         tx,
       );
@@ -308,6 +309,23 @@ export async function createPendingOrder(
 
       return orderId;
     }, db);
+
+  try {
+    let createdOrderId: number;
+    try {
+      createdOrderId = await executeCreateOrderTx();
+    } catch (txErr) {
+      if (txErr instanceof InsufficientStockError) {
+        const released = await releaseExpiredReservations(db, new Date(), { limit: 20 });
+        if (released.reservationsReleased > 0) {
+          createdOrderId = await executeCreateOrderTx();
+        } else {
+          throw txErr;
+        }
+      } else {
+        throw txErr;
+      }
+    }
 
     const rows = await db.select().from(orders).where(eq(orders.id, createdOrderId)).limit(1);
     return { order: await hydrateOrderDetail(rows[0]!, db), trackingToken, idempotentReplay: false };

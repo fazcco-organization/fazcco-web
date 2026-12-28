@@ -1,6 +1,7 @@
 import { and, asc, eq, sql } from "drizzle-orm";
 import { MAX_LINE_QUANTITY } from "@/config/site";
 import { validateCouponForCheckout, type EvaluatedCoupon } from "@/features/coupons/service";
+import { releaseExpiredReservations } from "@/features/inventory/service";
 import { getAuthoritativeVariantsByPublicIds, type AuthoritativeVariant } from "@/features/products/repository";
 import { calculateShipping, type ShippingQuote } from "@/features/shipping/service";
 import { sha256Hex } from "@/lib/auth/tokens";
@@ -362,6 +363,7 @@ export async function computeCheckoutQuote(
     couponCode?: string | null;
     userId?: number | null;
     guestEmail?: string | null;
+    allowLazyCleanup?: boolean;
   },
   db: DbExecutor = getDb(),
 ): Promise<CheckoutQuote> {
@@ -369,8 +371,8 @@ export async function computeCheckoutQuote(
     throw new ValidationError("Your bag is empty.");
   }
 
-  const variantMap = await getAuthoritativeVariantsByPublicIds(params.items.map((i) => i.variantId), db);
-  const lines = buildAuthoritativeLines(
+  let variantMap = await getAuthoritativeVariantsByPublicIds(params.items.map((i) => i.variantId), db);
+  let lines = buildAuthoritativeLines(
     params.items.map((i) => ({ variantPublicId: i.variantId, quantity: i.quantity })),
     variantMap,
   );
@@ -378,6 +380,22 @@ export async function computeCheckoutQuote(
   if (lines.length !== params.items.length) {
     throw new ValidationError("One or more items in your bag are no longer available.");
   }
+
+  if (params.allowLazyCleanup !== false && lines.some((l) => !l.inStock)) {
+    const insufficientVariantIds = lines.filter((l) => !l.inStock).map((l) => l.internalVariantId);
+    const released = await releaseExpiredReservations(db as FazccoDb, new Date(), {
+      variantIds: insufficientVariantIds,
+      limit: 20,
+    });
+    if (released.reservationsReleased > 0) {
+      variantMap = await getAuthoritativeVariantsByPublicIds(params.items.map((i) => i.variantId), db);
+      lines = buildAuthoritativeLines(
+        params.items.map((i) => ({ variantPublicId: i.variantId, quantity: i.quantity })),
+        variantMap,
+      );
+    }
+  }
+
   const stockProblem = lines.find((l) => !l.inStock);
   if (stockProblem) {
     throw new InsufficientStockError(

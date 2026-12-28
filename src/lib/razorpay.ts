@@ -26,6 +26,30 @@ export type RazorpayPaymentResponse = {
   error_description?: string | null;
 };
 
+export type RazorpayRefundResponse = {
+  id: string;
+  entity: "refund";
+  amount: number;
+  currency: string;
+  payment_id: string;
+  status: "pending" | "processed" | "failed";
+  notes?: Record<string, string>;
+};
+
+export class RazorpayUncertainError extends AppError {
+  constructor(message = "Razorpay request outcome is uncertain; reconciliation required.") {
+    super("INTERNAL_ERROR", message, 504);
+    this.name = "RazorpayUncertainError";
+  }
+}
+
+export class RazorpayRefundRejectedError extends AppError {
+  constructor(message = "Razorpay rejected the refund request.") {
+    super("CONFLICT", message, 409);
+    this.name = "RazorpayRefundRejectedError";
+  }
+}
+
 function getRazorpayCredentials(): { keyId: string; keySecret: string } {
   const env = getServerEnv();
   if (!env.RAZORPAY_KEY_ID || !env.RAZORPAY_KEY_SECRET) {
@@ -53,6 +77,7 @@ export async function createRazorpayOrder(input: {
       "Content-Type": "application/json",
       Authorization: authHeader(keyId, keySecret),
     },
+    signal: AbortSignal.timeout(15_000),
     body: JSON.stringify({
       amount: input.amountPaise,
       currency: input.currency,
@@ -84,6 +109,7 @@ export async function fetchRazorpayPayment(paymentId: string): Promise<RazorpayP
     headers: {
       Authorization: authHeader(keyId, keySecret),
     },
+    signal: AbortSignal.timeout(15_000),
   });
 
   if (!res.ok) {
@@ -91,6 +117,112 @@ export async function fetchRazorpayPayment(paymentId: string): Promise<RazorpayP
   }
 
   return (await res.json()) as RazorpayPaymentResponse;
+}
+
+/**
+ * Initiates or retries an idempotent Razorpay full refund using `X-Refund-Idempotency`.
+ * Throws `RazorpayUncertainError` on timeouts, network errors, 5xx, or 409 Conflict,
+ * and `RazorpayRefundRejectedError` on confirmed 4xx rejections.
+ */
+export async function createRazorpayRefund(input: {
+  paymentId: string;
+  idempotencyKey: string;
+  payloadJson: string;
+}): Promise<RazorpayRefundResponse> {
+  const { keyId, keySecret } = getRazorpayCredentials();
+
+  let res: Response;
+  try {
+    res = await fetch(`https://api.razorpay.com/v1/payments/${encodeURIComponent(input.paymentId)}/refund`, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        Authorization: authHeader(keyId, keySecret),
+        "X-Refund-Idempotency": input.idempotencyKey,
+      },
+      signal: AbortSignal.timeout(15_000),
+      body: input.payloadJson,
+    });
+  } catch {
+    throw new RazorpayUncertainError("Razorpay refund request timed out or failed to connect.");
+  }
+
+  if (res.status === 409 || res.status >= 500) {
+    throw new RazorpayUncertainError(`Razorpay refund returned uncertain status (${res.status}).`);
+  }
+
+  if (!res.ok) {
+    const errJson = (await res.json().catch(() => null)) as { error?: { description?: string } } | null;
+    const desc = errJson?.error?.description?.slice(0, 200) || `Razorpay rejected refund (${res.status}).`;
+    throw new RazorpayRefundRejectedError(desc);
+  }
+
+  return (await res.json()) as RazorpayRefundResponse;
+}
+
+/** Fetches authoritative refund status from Razorpay API. */
+export async function fetchRazorpayRefund(refundId: string): Promise<RazorpayRefundResponse> {
+  const { keyId, keySecret } = getRazorpayCredentials();
+
+  const res = await fetch(`https://api.razorpay.com/v1/refunds/${encodeURIComponent(refundId)}`, {
+    method: "GET",
+    headers: {
+      Authorization: authHeader(keyId, keySecret),
+    },
+    signal: AbortSignal.timeout(15_000),
+  });
+
+  if (!res.ok) {
+    throw new AppError("INTERNAL_ERROR", `Failed to fetch Razorpay refund (${res.status}).`, 502);
+  }
+
+  return (await res.json()) as RazorpayRefundResponse;
+}
+
+/** Lists refunds for a Razorpay payment (used to reconcile uncertain refund timeouts). */
+export async function fetchRazorpayPaymentRefunds(paymentId: string): Promise<RazorpayRefundResponse[]> {
+  const { keyId, keySecret } = getRazorpayCredentials();
+
+  const res = await fetch(
+    `https://api.razorpay.com/v1/payments/${encodeURIComponent(paymentId)}/refunds?count=20`,
+    {
+      method: "GET",
+      headers: {
+        Authorization: authHeader(keyId, keySecret),
+      },
+      signal: AbortSignal.timeout(15_000),
+    },
+  );
+
+  if (!res.ok) {
+    throw new AppError("INTERNAL_ERROR", `Failed to fetch Razorpay payment refunds (${res.status}).`, 502);
+  }
+
+  const json = (await res.json()) as { items?: RazorpayRefundResponse[] };
+  return Array.isArray(json.items) ? json.items : [];
+}
+
+/** Lists payments attempted for a Razorpay order (used for authorized/pending reconciliation). */
+export async function fetchRazorpayOrderPayments(razorpayOrderId: string): Promise<RazorpayPaymentResponse[]> {
+  const { keyId, keySecret } = getRazorpayCredentials();
+
+  const res = await fetch(
+    `https://api.razorpay.com/v1/orders/${encodeURIComponent(razorpayOrderId)}/payments`,
+    {
+      method: "GET",
+      headers: {
+        Authorization: authHeader(keyId, keySecret),
+      },
+      signal: AbortSignal.timeout(15_000),
+    },
+  );
+
+  if (!res.ok) {
+    throw new AppError("INTERNAL_ERROR", `Failed to fetch Razorpay order payments (${res.status}).`, 502);
+  }
+
+  const json = (await res.json()) as { items?: RazorpayPaymentResponse[] };
+  return Array.isArray(json.items) ? json.items : [];
 }
 
 /** Verifies Razorpay Checkout signature (`order_id|payment_id`) with constant-time comparison. */
