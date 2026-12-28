@@ -13,8 +13,8 @@ import { getFeaturedProducts } from "@/features/products/queries";
 import { defaultVariant } from "@/features/products/types";
 
 const inset = "px-[8.3%] max-sm:px-5";
-const heading = "text-[clamp(1.8rem,3.6vw,3.5rem)] font-medium leading-[.98] tracking-[-.055em]";
-const copy = "text-sm leading-[1.45] lg:text-base";
+const heading = "text-[clamp(1.8rem,3.6vw,3.5rem)] font-semibold leading-[1.02] tracking-[-.03em]";
+const copy = "text-sm leading-[1.6] lg:text-[15px]";
 
 const routineTiles: { name: string; image: EditorialImageKey }[] = [
   { name: "Cleanse", image: "wash-editorial" },
@@ -27,11 +27,14 @@ export default async function HomePage() {
   const featured = await getFeaturedProducts(8);
   return (
     <div className="bg-[#eeece7] text-olive">
-      <section aria-labelledby="hero-title" className="relative isolate aspect-[1.1] min-h-[285px] overflow-hidden bg-[#75523e] sm:aspect-[8/5]">
-        <Photo src={EDITORIAL_IMAGES.eye} alt="" priority sizes="100vw" className="absolute inset-0 -z-20" imgClassName="object-[center_43%]" />
+      <section
+        aria-labelledby="hero-title"
+        className="relative isolate aspect-[1.1] min-h-[300px] max-h-[88svh] overflow-hidden bg-[#75523e] sm:aspect-auto sm:h-[min(62.5vw,100svh)] sm:min-h-[520px]"
+      >
+        <Photo src={EDITORIAL_IMAGES.eye} alt="" priority sizes="100vw" className="absolute inset-0 -z-20" imgClassName="object-[center_41%]" />
         <h1
           id="hero-title"
-          className="absolute inset-x-[4%] bottom-[4%] text-center font-brand text-[clamp(3.5rem,18.2vw,16.5rem)] font-semibold uppercase leading-[0.82] tracking-[0.02em] text-[#fffaf0] drop-shadow-[0_4px_24px_rgba(32,18,10,0.45)] select-none sm:inset-x-[3.5%] sm:bottom-[3.5%]"
+          className="absolute inset-x-[3.5%] bottom-[clamp(16px,4%,36px)] text-center font-brand text-[clamp(3.25rem,min(15.5vw,21svh),13.5rem)] font-semibold uppercase leading-[0.82] tracking-[0.02em] text-[#fffaf0] drop-shadow-[0_4px_24px_rgba(32,18,10,0.45)] select-none"
         >
           FAZCCO
         </h1>
