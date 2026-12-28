@@ -6,6 +6,7 @@ import { getStateName } from "@/features/shipping/service";
 import { enforceRateLimit } from "@/lib/auth/rate-limit";
 import { generateOpaqueToken, sha256Hex } from "@/lib/auth/tokens";
 import { getDb, isDuplicateKeyError, withTransaction, type FazccoDb } from "@/lib/db";
+import { notifyOrderStatusTransitionSafe } from "@/features/notifications/order-emails";
 import { orderAddresses, orderItems, orders, orderStatusHistory, payments, type OrderStatus, type PaymentStatus } from "@/lib/db/schema";
 import { getServerEnv } from "@/lib/env";
 import { ConflictError, InsufficientStockError, NotFoundError, ValidationError } from "@/lib/errors";
@@ -47,6 +48,10 @@ export type OrderSummaryDto = {
   taxPaise: number;
   totalPaise: number;
   couponCode: string | null;
+  courierName: string | null;
+  trackingId: string | null;
+  trackingUrl: string | null;
+  estimatedDeliveryDate: string | null;
   reservationExpiresAt: Date | null;
   createdAt: Date;
 };
@@ -102,6 +107,10 @@ function toOrderSummary(row: typeof orders.$inferSelect): OrderSummaryDto {
     taxPaise: row.taxPaise,
     totalPaise: row.totalPaise,
     couponCode: row.couponCodeSnapshot,
+    courierName: row.courierName ?? null,
+    trackingId: row.trackingId ?? null,
+    trackingUrl: row.trackingUrl ?? null,
+    estimatedDeliveryDate: row.estimatedDeliveryDate ?? null,
     reservationExpiresAt: row.reservationExpiresAt,
     createdAt: row.createdAt,
   };
@@ -354,7 +363,18 @@ export async function createPendingOrder(
     }
 
     const rows = await db.select().from(orders).where(eq(orders.id, createdOrderId)).limit(1);
-    return { order: await hydrateOrderDetail(rows[0]!, db), trackingToken, idempotentReplay: false };
+    const orderDetail = await hydrateOrderDetail(rows[0]!, db);
+    if (isCod) {
+      await notifyOrderStatusTransitionSafe(
+        {
+          orderNumber: orderDetail.orderNumber,
+          toStatus: "confirmed",
+          fromStatus: null,
+        },
+        db,
+      );
+    }
+    return { order: orderDetail, trackingToken, idempotentReplay: false };
   } catch (err) {
     // Handle race where two identical idempotency keys arrived simultaneously
     if (scopedIdempotencyKey && isDuplicateKeyError(err)) {

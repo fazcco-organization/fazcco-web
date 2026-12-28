@@ -4,7 +4,7 @@ import { useState } from "react";
 import { StatePanel } from "@/components/shared/states";
 import Badge from "@/components/ui/badge";
 import { Button, LinkButton } from "@/components/ui/button";
-import { SelectField, TextAreaField } from "@/components/ui/fields";
+import { SelectField, TextAreaField, TextField } from "@/components/ui/fields";
 import Icon from "@/components/ui/icon";
 import { ConfirmDialog } from "@/components/ui/modal";
 import type { OrderStatus } from "@/lib/db/schema/commerce";
@@ -34,6 +34,30 @@ function statusToTimelineIndex(status: OrderStatus): number | undefined {
   }
 }
 
+export function getOrderStatusTransitionDescription(
+  order: Pick<AdminOrderDetailDto, "orderNumber" | "status" | "paymentStatus" | "payments">,
+  targetStatus: string,
+): string {
+  if (targetStatus === "confirmed") {
+    return "Confirming this paid order will atomically commit its reserved inventory.";
+  }
+  if (targetStatus === "cancelled" && order.status === "pending_payment") {
+    return "Cancelling this pending order will release its active inventory reservations.";
+  }
+  const isConfirmedCodCancellation =
+    targetStatus === "cancelled" &&
+    order.status !== "pending_payment" &&
+    order.paymentStatus === "pending" &&
+    order.payments.some((p) => p.provider === "cod");
+  if (isConfirmedCodCancellation) {
+    return "Cancelling this confirmed COD order will automatically restore its committed inventory to stock.";
+  }
+  if (targetStatus === "cancelled") {
+    return "Cancelling after confirmation will not automatically restock committed inventory.";
+  }
+  return `Update order ${order.orderNumber} from "${formatStatusLabel(order.status)}" to "${formatStatusLabel(targetStatus as OrderStatus)}".`;
+}
+
 export default function AdminOrderDetail({
   initialOrder,
   canWrite,
@@ -50,6 +74,11 @@ export default function AdminOrderDetail({
   const [note, setNote] = useState("");
   const [confirmOpen, setConfirmOpen] = useState(false);
   const [submitting, setSubmitting] = useState(false);
+  const [courierName, setCourierName] = useState(initialOrder.courierName ?? "");
+  const [trackingId, setTrackingId] = useState(initialOrder.trackingId ?? "");
+  const [trackingUrl, setTrackingUrl] = useState(initialOrder.trackingUrl ?? "");
+  const [estimatedDeliveryDate, setEstimatedDeliveryDate] = useState(initialOrder.estimatedDeliveryDate ?? "");
+  const [trackingSaving, setTrackingSaving] = useState(false);
   const [recoveryNote, setRecoveryNote] = useState("");
   const [refundReason, setRefundReason] = useState("");
   const [recoveryAction, setRecoveryAction] = useState<"recover" | "refund" | null>(null);
@@ -69,6 +98,10 @@ export default function AdminOrderDetail({
       if (json.order) {
         setOrder(json.order);
         setSelectedStatus(json.order.allowedNextStatuses[0] ?? "");
+        setCourierName(json.order.courierName ?? "");
+        setTrackingId(json.order.trackingId ?? "");
+        setTrackingUrl(json.order.trackingUrl ?? "");
+        setEstimatedDeliveryDate(json.order.estimatedDeliveryDate ?? "");
       }
     } catch {
       // Best-effort refresh after conflict
@@ -114,6 +147,48 @@ export default function AdminOrderDetail({
       setSubmitting(false);
     }
   }
+
+  async function handleSaveTracking(e: React.FormEvent) {
+    e.preventDefault();
+    if (trackingSaving || !canWrite) return;
+    setTrackingSaving(true);
+    setError(null);
+    setSuccess(null);
+
+    try {
+      const res = await fetch(`/api/admin/orders/${encodeURIComponent(order.orderNumber)}/tracking`, {
+        method: "PATCH",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({
+          courierName: courierName.trim(),
+          trackingId: trackingId.trim(),
+          trackingUrl: trackingUrl.trim() || null,
+          estimatedDeliveryDate: estimatedDeliveryDate.trim() || null,
+        }),
+      });
+      const json = await res.json();
+
+      if (!res.ok) {
+        setError(json.error?.message ?? "Could not save shipping & tracking details.");
+        return;
+      }
+
+      const updated = json.order as AdminOrderDetailDto;
+      setOrder(updated);
+      setCourierName(updated.courierName ?? "");
+      setTrackingId(updated.trackingId ?? "");
+      setTrackingUrl(updated.trackingUrl ?? "");
+      setEstimatedDeliveryDate(updated.estimatedDeliveryDate ?? "");
+      setSuccess("Shipping & tracking details saved.");
+    } catch {
+      setError("Unable to reach the server. Please try again.");
+    } finally {
+      setTrackingSaving(false);
+    }
+  }
+
+  const missingShippedTracking =
+    effectiveSelectedStatus === "shipped" && (!order.courierName?.trim() || !order.trackingId?.trim());
 
   const awaitingPaidForConfirmation =
     order.status === "pending_payment" &&
@@ -449,10 +524,17 @@ export default function AdminOrderDetail({
                     <p className="mt-1 text-right text-xs text-ink/60 tabular-nums">{note.length} / 255</p>
                   </div>
 
+                  {missingShippedTracking && (
+                    <p className="border border-gold/40 bg-linen p-3 text-xs text-ink">
+                      Save courier name and tracking ID in Shipping &amp; Tracking Information before marking this order
+                      as shipped.
+                    </p>
+                  )}
+
                   <Button
                     className="w-full"
                     onClick={() => setConfirmOpen(true)}
-                    disabled={submitting || !effectiveSelectedStatus}
+                    disabled={submitting || !effectiveSelectedStatus || missingShippedTracking}
                   >
                     {submitting ? "Updating…" : "Update status"}
                   </Button>
@@ -460,6 +542,85 @@ export default function AdminOrderDetail({
               )}
             </section>
           )}
+
+          {/* Shipping & Tracking Information */}
+          <section aria-labelledby="order-tracking-heading" className="border border-ink/20 bg-paper p-5">
+            <h2 id="order-tracking-heading" className="font-display text-2xl">
+              Shipping &amp; Tracking Information
+            </h2>
+            {canWrite ? (
+              <form className="mt-4 space-y-3" onSubmit={(e) => void handleSaveTracking(e)}>
+                <TextField
+                  id="order-courier-name"
+                  label="Courier name"
+                  required
+                  maxLength={120}
+                  value={courierName}
+                  onChange={(e) => setCourierName(e.target.value)}
+                  placeholder="e.g. Blue Dart, Delhivery"
+                  disabled={trackingSaving}
+                />
+                <TextField
+                  id="order-tracking-id"
+                  label="Tracking ID"
+                  required
+                  maxLength={120}
+                  value={trackingId}
+                  onChange={(e) => setTrackingId(e.target.value)}
+                  placeholder="e.g. BD123456789IN"
+                  disabled={trackingSaving}
+                />
+                <TextField
+                  id="order-tracking-url"
+                  label="Courier tracking URL (optional)"
+                  type="url"
+                  maxLength={500}
+                  value={trackingUrl}
+                  onChange={(e) => setTrackingUrl(e.target.value)}
+                  placeholder="https://..."
+                  disabled={trackingSaving}
+                />
+                <TextField
+                  id="order-estimated-delivery"
+                  label="Estimated delivery date (optional)"
+                  type="date"
+                  value={estimatedDeliveryDate}
+                  onChange={(e) => setEstimatedDeliveryDate(e.target.value)}
+                  disabled={trackingSaving}
+                />
+                <Button type="submit" className="w-full" disabled={trackingSaving}>
+                  {trackingSaving ? "Saving…" : "Save tracking details"}
+                </Button>
+              </form>
+            ) : (
+              <dl className="mt-4 space-y-2 text-sm">
+                <div>
+                  <dt className="text-xs font-semibold uppercase tracking-widest text-ink/65">Courier</dt>
+                  <dd className="mt-0.5">{order.courierName ?? "Not assigned"}</dd>
+                </div>
+                <div>
+                  <dt className="text-xs font-semibold uppercase tracking-widest text-ink/65">Tracking ID</dt>
+                  <dd className="mt-0.5 font-mono text-xs">{order.trackingId ?? "Not assigned"}</dd>
+                </div>
+                {order.trackingUrl && (
+                  <div>
+                    <dt className="text-xs font-semibold uppercase tracking-widest text-ink/65">Tracking URL</dt>
+                    <dd className="mt-0.5 break-all">
+                      <a href={order.trackingUrl} target="_blank" rel="noopener noreferrer" className="underline">
+                        {order.trackingUrl}
+                      </a>
+                    </dd>
+                  </div>
+                )}
+                {order.estimatedDeliveryDate && (
+                  <div>
+                    <dt className="text-xs font-semibold uppercase tracking-widest text-ink/65">Estimated delivery</dt>
+                    <dd className="mt-0.5">{order.estimatedDeliveryDate}</dd>
+                  </div>
+                )}
+              </dl>
+            )}
+          </section>
 
           {/* Customer & Shipping Address */}
           <section aria-labelledby="order-customer-heading" className="border border-ink/20 bg-paper p-5">
@@ -715,15 +876,7 @@ export default function AdminOrderDetail({
         }}
         onConfirm={() => void handleConfirmTransition()}
         title={`Change status to "${formatStatusLabel(effectiveSelectedStatus)}"?`}
-        description={
-          effectiveSelectedStatus === "confirmed"
-            ? "Confirming this paid order will atomically commit its reserved inventory."
-            : effectiveSelectedStatus === "cancelled" && order.status === "pending_payment"
-              ? "Cancelling this pending order will release its active inventory reservations."
-              : effectiveSelectedStatus === "cancelled"
-                ? "Cancelling after confirmation will not automatically restock committed inventory."
-                : `Update order ${order.orderNumber} from "${formatStatusLabel(order.status)}" to "${formatStatusLabel(effectiveSelectedStatus)}".`
-        }
+        description={getOrderStatusTransitionDescription(order, effectiveSelectedStatus)}
         confirmLabel={submitting ? "Updating…" : "Confirm update"}
         busy={submitting}
       />

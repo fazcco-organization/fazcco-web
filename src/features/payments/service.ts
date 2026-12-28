@@ -1,6 +1,7 @@
 import "server-only";
 import { and, asc, desc, eq, inArray, lt, lte, notInArray, or, sql } from "drizzle-orm";
 import { commitOrderReservationsInTx, releaseOrderReservationsInTx } from "@/features/inventory/service";
+import { notifyOrderStatusTransitionSafe } from "@/features/notifications/order-emails";
 import { sha256Hex } from "@/lib/auth/tokens";
 import { getDb, isDuplicateKeyError, withTransaction, type DbExecutor, type FazccoDb } from "@/lib/db";
 import {
@@ -399,7 +400,7 @@ async function recordCapturedPaymentAndFinalizeOrder(
   }, db);
 
   // Tx 2: Inventory commitment or late-payment escalation to `payment_review`
-  return withTransaction(async (tx) => {
+  const result = await withTransaction(async (tx) => {
     const orderRows = await tx.select().from(orders).where(eq(orders.id, input.orderId)).limit(1);
     const order = orderRows[0]!;
 
@@ -524,6 +525,19 @@ async function recordCapturedPaymentAndFinalizeOrder(
       alreadyProcessed: false,
     };
   }, db);
+
+  if (result.status === "confirmed" && !result.alreadyProcessed) {
+    await notifyOrderStatusTransitionSafe(
+      {
+        orderNumber: result.orderNumber,
+        toStatus: "confirmed",
+        fromStatus: "pending_payment",
+      },
+      db,
+    );
+  }
+
+  return result;
 }
 
 /**

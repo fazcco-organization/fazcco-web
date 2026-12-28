@@ -525,6 +525,54 @@ export const updateAdminOrderStatusSchema = z.object({
     .transform((v) => (v === "" ? undefined : v)),
 });
 
+function isValidHttpUrl(value: string): boolean {
+  try {
+    const parsed = new URL(value);
+    return parsed.protocol === "https:" || parsed.protocol === "http:";
+  } catch {
+    return false;
+  }
+}
+
+function isValidIsoDate(value: string): boolean {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
+  const parsed = new Date(`${value}T00:00:00.000Z`);
+  return !Number.isNaN(parsed.getTime()) && parsed.toISOString().slice(0, 10) === value;
+}
+
+export const updateAdminOrderTrackingSchema = z.object({
+  courierName: z
+    .string()
+    .trim()
+    .min(1, "Courier name is required.")
+    .max(120, "Courier name must be 120 characters or fewer."),
+  trackingId: z
+    .string()
+    .trim()
+    .min(1, "Tracking ID is required.")
+    .max(120, "Tracking ID must be 120 characters or fewer."),
+  trackingUrl: z
+    .string()
+    .trim()
+    .max(500, "Tracking URL must be 500 characters or fewer.")
+    .optional()
+    .nullable()
+    .transform((v) => (v && v.length > 0 ? v : null))
+    .refine((v) => v === null || isValidHttpUrl(v), {
+      message: "Tracking URL must be a valid http:// or https:// URL.",
+    }),
+  estimatedDeliveryDate: z
+    .string()
+    .trim()
+    .max(32, "Estimated delivery date is invalid.")
+    .optional()
+    .nullable()
+    .transform((v) => (v && v.length > 0 ? v : null))
+    .refine((v) => v === null || isValidIsoDate(v), {
+      message: "Estimated delivery date must be a valid YYYY-MM-DD date.",
+    }),
+});
+
 export const adminOrderRecoverSchema = z.object({
   note: z
     .string()

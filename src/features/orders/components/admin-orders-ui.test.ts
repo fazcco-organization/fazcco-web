@@ -10,7 +10,7 @@ import {
   parseOrderListFiltersFromSearchParams,
   sanitizeOrdersReturnQuery,
 } from "../order-list-url";
-import AdminOrderDetail from "./admin-order-detail";
+import AdminOrderDetail, { getOrderStatusTransitionDescription } from "./admin-order-detail";
 import AdminOrdersManager from "./admin-orders-manager";
 
 const NOW = new Date("2026-12-25T10:00:00.000Z");
@@ -87,6 +87,10 @@ function makeOrderDetail(overrides: Partial<AdminOrderDetailDto> = {}): AdminOrd
     customerName: "Asha Nair",
     customerEmail: "asha@example.com",
     customerNotes: "Leave at reception",
+    courierName: null,
+    trackingId: null,
+    trackingUrl: null,
+    estimatedDeliveryDate: null,
     reservationExpiresAt: NOW,
     createdAt: NOW,
     updatedAt: NOW,
@@ -252,6 +256,8 @@ describe("AdminOrderDetail UI", () => {
     expect(html).toContain("Ernakulam");
     expect(html).toContain("Leave at reception");
     expect(html).toContain("Priya Admin");
+    expect(html).toContain("Shipping &amp; Tracking Information");
+    expect(html).toContain("Save tracking details");
     expect(html).toContain("Update Status");
     expect(html).toContain('maxLength="255"');
     expect(html).toContain('value="confirmed"');
@@ -283,5 +289,44 @@ describe("AdminOrderDetail UI", () => {
     );
     expect(readOnlyHtml).not.toContain("Update Status");
     expect(readOnlyHtml).not.toContain("Update status");
+  });
+
+  it("shows accurate COD restock vs non-COD cancellation confirmation messages", () => {
+    const codConfirmedOrder = makeOrderDetail({
+      status: "confirmed",
+      paymentStatus: "pending",
+      payments: [
+        {
+          publicId: "01PAYCOD",
+          provider: "cod",
+          providerOrderId: null,
+          providerPaymentId: null,
+          amountPaise: 115000,
+          currency: "INR",
+          status: "pending",
+          failureReason: null,
+          createdAt: NOW,
+        },
+      ],
+    });
+    expect(getOrderStatusTransitionDescription(codConfirmedOrder, "cancelled")).toBe(
+      "Cancelling this confirmed COD order will automatically restore its committed inventory to stock.",
+    );
+
+    const paidRazorpayOrder = makeOrderDetail({
+      status: "confirmed",
+      paymentStatus: "paid",
+    });
+    expect(getOrderStatusTransitionDescription(paidRazorpayOrder, "cancelled")).toBe(
+      "Cancelling after confirmation will not automatically restock committed inventory.",
+    );
+
+    const pendingOrder = makeOrderDetail({
+      status: "pending_payment",
+      paymentStatus: "pending",
+    });
+    expect(getOrderStatusTransitionDescription(pendingOrder, "cancelled")).toBe(
+      "Cancelling this pending order will release its active inventory reservations.",
+    );
   });
 });

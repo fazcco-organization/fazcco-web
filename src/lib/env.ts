@@ -89,3 +89,8 @@ export function isContactEmailConfigured(): boolean {
   const env = getServerEnv();
   return Boolean(env.BREVO_API_KEY && env.BREVO_SENDER_EMAIL && (env.CONTACT_RECIPIENT_EMAIL || env.BREVO_SENDER_EMAIL));
 }
+
+export function isOrderEmailConfigured(): boolean {
+  const env = getServerEnv();
+  return Boolean(env.BREVO_API_KEY && env.BREVO_SENDER_EMAIL);
+}
