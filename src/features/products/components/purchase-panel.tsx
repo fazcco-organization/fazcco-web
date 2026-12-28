@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/button";
 import Icon from "@/components/ui/icon";
 import Price from "@/components/ui/price";
@@ -12,6 +13,7 @@ import { toBagLine } from "./add-to-bag-button";
 /** Variant picker (only when a product has several), quantity and add-to-bag. */
 export default function PurchasePanel({ product }: { product: Product }) {
   const bag = useBag();
+  const router = useRouter();
   const [variantId, setVariantId] = useState(defaultVariant(product).id);
   const [quantity, setQuantity] = useState(1);
   const variant = product.variants.find((v) => v.id === variantId) ?? defaultVariant(product);
@@ -43,6 +45,15 @@ export default function PurchasePanel({ product }: { product: Product }) {
           }}
         >
           {variant.inStock ? <>Add to bag <Icon name="bag" /></> : "Out of stock"}
+        </Button>
+        <Button
+          variant="outline"
+          disabled={!variant.inStock}
+          onClick={() => {
+            router.push(`/checkout?mode=buy-now&variant=${encodeURIComponent(variant.id)}&qty=${quantity}`);
+          }}
+        >
+          Buy now <Icon name="arrow" />
         </Button>
       </div>
     </div>

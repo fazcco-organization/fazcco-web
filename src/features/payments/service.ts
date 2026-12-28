@@ -1744,6 +1744,7 @@ export async function getCheckoutOrderOutcome(
   orderNumber: string;
   status: OrderStatus;
   paymentStatus: PaymentStatus;
+  paymentMethod: "razorpay" | "cod";
   totalPaise: number;
   currency: string;
 } | null> {
@@ -1753,10 +1754,18 @@ export async function getCheckoutOrderOutcome(
       { orderNumber: input.orderNumber, trackingToken: input.trackingToken, userId: input.userId },
       db,
     );
+    const payRows = await db
+      .select({ provider: payments.provider })
+      .from(payments)
+      .where(eq(payments.orderId, order.id))
+      .orderBy(desc(payments.id))
+      .limit(1);
+    const paymentMethod = payRows[0]?.provider === "cod" ? "cod" : "razorpay";
     return {
       orderNumber: order.orderNumber,
       status: order.status,
       paymentStatus: order.paymentStatus,
+      paymentMethod,
       totalPaise: order.totalPaise,
       currency: order.currency,
     };

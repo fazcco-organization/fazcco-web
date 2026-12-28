@@ -37,3 +37,5 @@ export const INDIA_STATES = [
   ["UK", "Uttarakhand"],
   ["WB", "West Bengal"],
 ] as const;
+
+export type IndiaStateCode = (typeof INDIA_STATES)[number][0];

@@ -28,8 +28,11 @@ export default async function Page({
     );
   }
 
+  const isCodConfirmed =
+    outcome.paymentMethod === "cod" && outcome.status !== "cancelled" && outcome.status !== "refunded";
+
   const kind =
-    outcome.paymentStatus === "paid"
+    outcome.paymentStatus === "paid" || isCodConfirmed
       ? "success"
       : outcome.paymentStatus === "failed" || outcome.status === "cancelled"
         ? "failed"
@@ -38,7 +41,14 @@ export default async function Page({
   return (
     <PaymentResult kind={kind} orderNumber={outcome.orderNumber}>
       {kind === "success" ? (
-        <p>Your payment is verified and your order is confirmed. You&apos;ll receive updates as your order is packed and shipped.</p>
+        isCodConfirmed ? (
+          <p>
+            <strong>Cash on Delivery</strong> — Payment due on delivery. Your order is confirmed and you&apos;ll
+            receive updates as it is packed and shipped.
+          </p>
+        ) : (
+          <p>Your payment is verified and your order is confirmed. You&apos;ll receive updates as your order is packed and shipped.</p>
+        )
       ) : kind === "failed" ? (
         <p>Your payment did not complete. No money has been captured for this attempt.</p>
       ) : (
