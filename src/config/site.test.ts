@@ -32,4 +32,39 @@ describe("resolveSiteUrl", () => {
     expect(() => resolveSiteUrl("ftp://shop.example.com")).toThrow("Only http and https protocols are supported");
     expect(() => resolveSiteUrl("ftp://shop.example.com")).not.toThrow("ftp://shop.example.com");
   });
+
+  describe("when requireCanonical is true (production)", () => {
+    it("accepts a canonical HTTPS production origin", () => {
+      expect(resolveSiteUrl("https://fazcco-web-two.vercel.app/", { requireCanonical: true })).toBe(
+        "https://fazcco-web-two.vercel.app",
+      );
+    });
+
+    it("never falls back to localhost when undefined", () => {
+      expect(() => resolveSiteUrl(undefined, { requireCanonical: true })).toThrow(
+        "NEXT_PUBLIC_SITE_URL is required in production",
+      );
+    });
+
+    it("rejects localhost and loopback origins", () => {
+      expect(() => resolveSiteUrl("http://localhost:3000", { requireCanonical: true })).toThrow(
+        "Localhost and loopback origins are not allowed in production",
+      );
+      expect(() => resolveSiteUrl("https://localhost:3000", { requireCanonical: true })).toThrow(
+        "Localhost and loopback origins are not allowed in production",
+      );
+      expect(() => resolveSiteUrl("http://127.0.0.1:3000", { requireCanonical: true })).toThrow(
+        "Localhost and loopback origins are not allowed in production",
+      );
+      expect(() => resolveSiteUrl("http://[::1]:3000", { requireCanonical: true })).toThrow(
+        "Localhost and loopback origins are not allowed in production",
+      );
+    });
+
+    it("rejects non-HTTPS production origins", () => {
+      expect(() => resolveSiteUrl("http://fazcco-web-two.vercel.app", { requireCanonical: true })).toThrow(
+        "Production site URL must use https://",
+      );
+    });
+  });
 });

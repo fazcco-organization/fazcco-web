@@ -1,3 +1,4 @@
+import { resolveSiteUrl } from "@/config/site";
 import { formatMoney } from "@/lib/money";
 
 export type OrderEmailTemplateName = "order_confirmed" | "order_shipped" | "order_delivered";
@@ -70,13 +71,8 @@ function formatOrderDate(iso: string): string {
 }
 
 function buildAbsoluteUrl(siteUrl: string, path: string): string {
-  try {
-    return new URL(path, siteUrl).toString();
-  } catch {
-    const base = siteUrl.replace(/\/+$/, "");
-    const cleanPath = path.startsWith("/") ? path : `/${path}`;
-    return `${base}${cleanPath}`;
-  }
+  const origin = resolveSiteUrl(siteUrl);
+  return new URL(path, origin).toString();
 }
 
 export function buildOrderTrackingUrl(siteUrl: string, orderNumber: string): string {

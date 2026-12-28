@@ -1,9 +1,9 @@
 import type { Metadata, Viewport } from "next";
-import { Bodoni_Moda, Cinzel, DM_Sans, Playfair_Display } from "next/font/google";
+import { Bodoni_Moda, Cinzel, Manrope, Playfair_Display } from "next/font/google";
 import { siteConfig } from "@/config/site";
 import "./globals.css";
 
-const sans = DM_Sans({ subsets: ["latin"], weight: ["400", "500", "600", "700"], variable: "--font-dm-sans", display: "swap" });
+const sans = Manrope({ subsets: ["latin"], weight: ["400", "500", "600", "700"], variable: "--font-manrope", display: "swap" });
 const display = Playfair_Display({ subsets: ["latin"], weight: ["400", "500", "600"], style: ["normal", "italic"], variable: "--font-playfair", display: "swap" });
 const editorial = Bodoni_Moda({ subsets: ["latin"], weight: ["400"], variable: "--font-bodoni", display: "swap" });
 const brand = Cinzel({ subsets: ["latin"], weight: ["400", "500", "600", "700"], variable: "--font-cinzel", display: "swap" });

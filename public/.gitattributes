@@ -1,2 +1,4 @@
 # AgentPlat packages this default favicon directly from source without LFS hydration.
 favicon.png -filter -diff -merge -text
+# Store the FAZCCO butterfly logo directly in Git so production builds without LFS hydration serve the real PNG.
+images/fazcco-butterfly.png -filter -diff -merge -text

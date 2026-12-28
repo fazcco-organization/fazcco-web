@@ -11,8 +11,9 @@ import {
   users,
   type OrderStatus,
 } from "@/lib/db/schema";
+import { resolveSiteUrl } from "@/config/site";
 import { sendBrevoEmail } from "@/lib/email/brevo";
-import { getServerEnv, isOrderEmailConfigured } from "@/lib/env";
+import { getServerEnv, isOrderEmailConfigured, isProduction } from "@/lib/env";
 import { ulid } from "@/lib/ulid";
 import {
   renderOrderStatusEmail,
@@ -141,6 +142,9 @@ async function loadOrderEmailContext(
   }
 
   const env = getServerEnv();
+  const siteUrl = resolveSiteUrl(env.NEXT_PUBLIC_SITE_URL, {
+    requireCanonical: isProduction(),
+  });
 
   const payload: OrderEmailPayload = {
     orderNumber: orderRow.orderNumber,
@@ -175,7 +179,7 @@ async function loadOrderEmailContext(
     courierName,
     trackingUrl,
     estimatedDeliveryDate,
-    siteUrl: env.NEXT_PUBLIC_SITE_URL,
+    siteUrl,
   };
 
   return { recipient: parsedEmail.data, customerName, payload };
