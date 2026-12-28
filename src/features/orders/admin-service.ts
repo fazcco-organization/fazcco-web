@@ -3,6 +3,7 @@ import { and, asc, desc, eq, gte, inArray, like, lte, or, sql, type SQL } from "
 import { recordAdminAuditLog, recordAdminAuditLogInTx } from "@/features/admin/audit";
 import { releaseCouponUsageInTx } from "@/features/coupons/service";
 import { commitOrderReservationsInTx, releaseOrderReservationsInTx, restockCommittedOrderReservationsInTx } from "@/features/inventory/service";
+import { notifyOrderStatusTransitionSafe } from "@/features/notifications/order-emails";
 import { applyVerifiedRefundOutcome, reconcileOrderPaymentAndRefunds } from "@/features/payments/service";
 import { classifyDbError, getDb, withTransaction, type FazccoDb } from "@/lib/db";
 import {
@@ -77,6 +78,10 @@ export type AdminOrderListResult = {
 
 export type AdminOrderDetailDto = AdminOrderSummaryDto & {
   customerNotes: string | null;
+  courierName: string | null;
+  trackingId: string | null;
+  trackingUrl: string | null;
+  estimatedDeliveryDate: string | null;
   items: {
     productSlug: string;
     productName: string;
@@ -349,6 +354,10 @@ export async function getAdminOrderDetail(orderNumber: string, db: FazccoDb = ge
         totalPaise: orders.totalPaise,
         couponCode: orders.couponCodeSnapshot,
         customerNotes: orders.customerNotes,
+        courierName: orders.courierName,
+        trackingId: orders.trackingId,
+        trackingUrl: orders.trackingUrl,
+        estimatedDeliveryDate: orders.estimatedDeliveryDate,
         userId: orders.userId,
         guestEmail: orders.guestEmail,
         userEmail: users.email,
@@ -524,6 +533,10 @@ export async function getAdminOrderDetail(orderNumber: string, db: FazccoDb = ge
       totalPaise: orderRow.totalPaise,
       couponCode: orderRow.couponCode,
       customerNotes: orderRow.customerNotes,
+      courierName: orderRow.courierName ?? null,
+      trackingId: orderRow.trackingId ?? null,
+      trackingUrl: orderRow.trackingUrl ?? null,
+      estimatedDeliveryDate: orderRow.estimatedDeliveryDate ?? null,
       customerType: orderRow.userId !== null ? "registered" : "guest",
       customerName: orderRow.userName ?? addr?.fullName ?? "Guest",
       customerEmail: orderRow.userEmail ?? orderRow.guestEmail,
@@ -597,6 +610,81 @@ export async function getAdminOrderDetail(orderNumber: string, db: FazccoDb = ge
   }
 }
 
+export async function updateAdminOrderTracking(
+  orderNumber: string,
+  input: {
+    courierName: string;
+    trackingId: string;
+    trackingUrl?: string | null;
+    estimatedDeliveryDate?: string | null;
+  },
+  actor: AdminOrderActor,
+  db: FazccoDb = getDb(),
+): Promise<AdminOrderDetailDto> {
+  try {
+    const normalized = normalizeOrderNumber(orderNumber);
+    const courierName = input.courierName.trim();
+    const trackingId = input.trackingId.trim();
+    const trackingUrl = input.trackingUrl?.trim() || null;
+    const estimatedDeliveryDate = input.estimatedDeliveryDate?.trim() || null;
+
+    await withTransaction(async (tx) => {
+      const now = new Date();
+      const orderRows = await tx
+        .select({
+          id: orders.id,
+          publicId: orders.publicId,
+          orderNumber: orders.orderNumber,
+        })
+        .from(orders)
+        .where(eq(orders.orderNumber, normalized))
+        .limit(1);
+
+      const order = orderRows[0];
+      if (!order) {
+        throw new NotFoundError("Order not found.");
+      }
+
+      const [upd] = await tx
+        .update(orders)
+        .set({
+          courierName,
+          trackingId,
+          trackingUrl,
+          estimatedDeliveryDate,
+          updatedAt: now,
+        })
+        .where(eq(orders.id, order.id));
+
+      if (upd.affectedRows !== 1) {
+        throw new ConflictError("Order could not be updated.");
+      }
+
+      await recordAdminAuditLogInTx(tx, {
+        adminPublicId: actor.adminPublicId,
+        action: "order.tracking_updated",
+        entityType: "order",
+        entityId: order.publicId,
+        metadata: {
+          orderNumber: order.orderNumber,
+          courierName,
+          trackingId,
+          hasTrackingUrl: Boolean(trackingUrl),
+          estimatedDeliveryDate,
+        },
+        ip: actor.ip,
+      });
+    }, db);
+
+    return await getAdminOrderDetail(normalized, db);
+  } catch (err) {
+    if (classifyDbError(err) === "unavailable") {
+      throw new DatabaseUnavailableError("Orders are temporarily unavailable.");
+    }
+    throw err;
+  }
+}
+
 /**
  * Transitions an order's status inside a single transaction with:
  * - Authoritative re-read of `orders` inside `tx`
@@ -614,6 +702,7 @@ export async function transitionAdminOrderStatus(
   try {
     const normalized = normalizeOrderNumber(orderNumber);
     const trimmedNote = input.note?.trim() || null;
+    let previousStatus: OrderStatus | null = null;
 
     await withTransaction(async (tx) => {
       const now = new Date();
@@ -625,6 +714,8 @@ export async function transitionAdminOrderStatus(
           orderNumber: orders.orderNumber,
           status: orders.status,
           paymentStatus: orders.paymentStatus,
+          courierName: orders.courierName,
+          trackingId: orders.trackingId,
         })
         .from(orders)
         .where(eq(orders.orderNumber, normalized))
@@ -636,6 +727,10 @@ export async function transitionAdminOrderStatus(
       }
 
       assertPhase34AdminTransition(order, input.toStatus);
+      if (input.toStatus === "shipped" && (!order.trackingId?.trim() || !order.courierName?.trim())) {
+        throw new ConflictError("Courier name and tracking ID must be saved before marking an order as shipped.");
+      }
+      previousStatus = order.status;
 
       if (order.status === "pending_payment" && input.toStatus === "confirmed") {
         const items = await tx
@@ -719,7 +814,16 @@ export async function transitionAdminOrderStatus(
       });
     }, db);
 
-    return await getAdminOrderDetail(normalized, db);
+    const detail = await getAdminOrderDetail(normalized, db);
+    await notifyOrderStatusTransitionSafe(
+      {
+        orderNumber: detail.orderNumber,
+        toStatus: input.toStatus,
+        fromStatus: previousStatus,
+      },
+      db,
+    );
+    return detail;
   } catch (err) {
     if (classifyDbError(err) === "unavailable") {
       throw new DatabaseUnavailableError("Orders are temporarily unavailable.");
@@ -743,6 +847,7 @@ export async function recoverLatePaidOrderWithStock(
   const trimmedNote = input.note?.trim() || null;
 
   try {
+    let transitionedToConfirmed = false;
     await withTransaction(async (tx) => {
       const now = new Date();
       const orderRows = await tx
@@ -875,9 +980,21 @@ export async function recoverLatePaidOrderWithStock(
         },
         ip: actor.ip,
       });
+      transitionedToConfirmed = true;
     }, db);
 
-    return await getAdminOrderDetail(normalized, db);
+    const detail = await getAdminOrderDetail(normalized, db);
+    if (transitionedToConfirmed) {
+      await notifyOrderStatusTransitionSafe(
+        {
+          orderNumber: detail.orderNumber,
+          toStatus: "confirmed",
+          fromStatus: "payment_review",
+        },
+        db,
+      );
+    }
+    return detail;
   } catch (err) {
     if (classifyDbError(err) === "unavailable") {
       throw new DatabaseUnavailableError("Orders are temporarily unavailable.");

@@ -11,6 +11,10 @@ type TrackedOrder = {
   paymentStatus: string;
   totalPaise: number;
   createdAt: string;
+  courierName: string | null;
+  trackingId: string | null;
+  trackingUrl: string | null;
+  estimatedDeliveryDate: string | null;
   destination: { city: string; stateName: string } | null;
   items: {
     productName: string;
@@ -25,8 +29,8 @@ type TrackedOrder = {
   }[];
 };
 
-export default function TrackOrderForm() {
-  const [orderNumber, setOrderNumber] = useState("");
+export default function TrackOrderForm({ initialOrderNumber = "" }: { initialOrderNumber?: string }) {
+  const [orderNumber, setOrderNumber] = useState(initialOrderNumber);
   const [email, setEmail] = useState("");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -100,6 +104,34 @@ export default function TrackOrderForm() {
             <p className="mt-1">
               Destination: {order.destination.city}, {order.destination.stateName}
             </p>
+          )}
+          {(order.courierName || order.trackingId || order.trackingUrl || order.estimatedDeliveryDate) && (
+            <div className="mt-4 space-y-1 border-t border-ink/15 pt-3">
+              <p className="text-xs font-semibold uppercase tracking-widest text-olive">Shipping &amp; Tracking</p>
+              {order.courierName && (
+                <p>
+                  Courier: <strong>{order.courierName}</strong>
+                </p>
+              )}
+              {order.trackingId && (
+                <p>
+                  Tracking ID: <code className="bg-linen px-1.5 py-0.5 font-mono text-xs font-semibold">{order.trackingId}</code>
+                </p>
+              )}
+              {order.estimatedDeliveryDate && <p>Estimated Delivery: {order.estimatedDeliveryDate}</p>}
+              {order.trackingUrl && (
+                <p>
+                  <a
+                    href={order.trackingUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="font-semibold text-olive underline"
+                  >
+                    Track shipment with courier
+                  </a>
+                </p>
+              )}
+            </div>
           )}
           <ul className="mt-4 space-y-2 border-t border-ink/15 pt-3">
             {order.items.map((item, idx) => (
