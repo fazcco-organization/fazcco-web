@@ -7,13 +7,14 @@ import QuantityStepper from "@/components/ui/quantity-stepper";
 import ProductVisual from "@/features/products/components/product-visual";
 import type { PackStyle } from "@/features/products/types";
 import { formatMoney } from "@/lib/money";
-import { useBag } from "./bag-context";
+import { useBag, type BagLine } from "./bag-context";
 
-export function BagLines({ editable = true }: { editable?: boolean }) {
+export function BagLines({ editable = true, lines }: { editable?: boolean; lines?: BagLine[] }) {
   const bag = useBag();
+  const activeLines = lines ?? bag.lines;
   return (
     <ul>
-      {bag.lines.map((l) => (
+      {activeLines.map((l) => (
         <li key={l.variantId} className="flex gap-4 border-b border-ink/15 py-4 first:pt-0">
           <Link href={`/products/${l.productSlug}`} className="w-20 shrink-0 self-start sm:w-28" aria-label={l.name}>
             <ProductVisual name={l.name} slug={l.productSlug} packStyle={l.packStyle as PackStyle} tint={l.tint} image={l.imageUrl ? { url: l.imageUrl, alt: l.name, width: 320, height: 290 } : undefined} sizes="112px" />
@@ -59,13 +60,16 @@ export type QuoteSummary = {
 };
 
 /** Order summary box. Amounts other than the item subtotal are decided by the server at checkout. */
-export function OrderSummary({ quote, quoteLoading, children }: { quote?: QuoteSummary | null; quoteLoading?: boolean; children?: React.ReactNode }) {
+export function OrderSummary({ quote, quoteLoading, lines, children }: { quote?: QuoteSummary | null; quoteLoading?: boolean; lines?: BagLine[]; children?: React.ReactNode }) {
   const bag = useBag();
+  const activeLines = lines ?? bag.lines;
+  const itemCount = activeLines.reduce((n, l) => n + l.quantity, 0);
+  const displaySubtotalPaise = activeLines.reduce((n, l) => n + l.quantity * l.displayPricePaise, 0);
   return (
     <div className="border border-ink/20 bg-white/40 p-5 sm:p-6">
       <h2 className="font-display text-2xl">Order summary</h2>
       <dl className="mt-4 space-y-2 text-sm">
-        <div className="flex justify-between gap-3"><dt>Items ({bag.count})</dt><dd>{formatMoney(quote ? quote.subtotalPaise : bag.displaySubtotalPaise)}</dd></div>
+        <div className="flex justify-between gap-3"><dt>Items ({itemCount})</dt><dd>{formatMoney(quote ? quote.subtotalPaise : displaySubtotalPaise)}</dd></div>
         <div className="flex justify-between gap-3">
           <dt>Discount</dt>
           <dd className="text-right">{quote ? (quote.discountPaise > 0 ? `-${formatMoney(quote.discountPaise)}` : "₹0") : "Applied at checkout"}</dd>

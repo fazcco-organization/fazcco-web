@@ -6,6 +6,7 @@ import { z } from "zod";
 import Badge from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { CheckboxField, SelectField, TextField } from "@/components/ui/fields";
+import { getDistrictsForState, isDistrictInState } from "@/config/india-districts";
 import { INDIA_STATES } from "@/config/india-states";
 import type { CustomerAddressDto } from "./service";
 
@@ -25,6 +26,14 @@ const clientAddressSchema = z.object({
   stateCode: z.string().trim().min(2, "Please select a state."),
   pincode: z.string().trim().regex(/^[1-9][0-9]{5}$/, "Please enter a valid 6-digit PIN code."),
   isDefault: z.boolean(),
+}).superRefine((data, ctx) => {
+  if (data.stateCode && !isDistrictInState(data.stateCode, data.district)) {
+    ctx.addIssue({
+      code: z.ZodIssueCode.custom,
+      path: ["district"],
+      message: "Please select a valid district for the selected state.",
+    });
+  }
 });
 
 type FormState = {
@@ -324,20 +333,12 @@ export default function AddressesManager({ initialAddresses }: { initialAddresse
               required
               error={fieldErrors.city}
             />
-            <TextField
-              id="addr-district"
-              label="District"
-              value={form.district}
-              onChange={(e) => setForm({ ...form, district: e.target.value })}
-              required
-              error={fieldErrors.district}
-            />
             <SelectField
               id="addr-stateCode"
               label="State"
               className="sm:col-span-2"
               value={form.stateCode}
-              onChange={(e) => setForm({ ...form, stateCode: e.target.value })}
+              onChange={(e) => setForm({ ...form, stateCode: e.target.value, district: "" })}
               required
               error={fieldErrors.stateCode}
             >
@@ -345,6 +346,31 @@ export default function AddressesManager({ initialAddresses }: { initialAddresse
               {INDIA_STATES.map(([code, name]) => (
                 <option key={code} value={code}>
                   {name}
+                </option>
+              ))}
+            </SelectField>
+            <SelectField
+              id="addr-district"
+              label="District"
+              className="sm:col-span-2"
+              value={form.district}
+              onChange={(e) => setForm({ ...form, district: e.target.value })}
+              disabled={!form.stateCode}
+              required
+              error={fieldErrors.district}
+              hint={form.stateCode ? undefined : "Select a state first."}
+            >
+              <option value="" disabled>
+                {form.stateCode ? "Select district" : "Select state first"}
+              </option>
+              {form.district &&
+                form.stateCode &&
+                !isDistrictInState(form.stateCode, form.district) && (
+                  <option value={form.district}>{form.district} (saved)</option>
+                )}
+              {getDistrictsForState(form.stateCode).map((d) => (
+                <option key={d} value={d}>
+                  {d}
                 </option>
               ))}
             </SelectField>

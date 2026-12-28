@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { isDistrictInState } from "@/config/india-districts";
 import { INDIA_STATES } from "@/config/india-states";
 import { ORDER_STATUS_VALUES, PAYMENT_STATUS_VALUES } from "@/lib/db/schema/commerce";
 import { MAX_LINE_QUANTITY } from "@/config/site";
@@ -32,22 +33,32 @@ export const updateProfileSchema = z.object({
   phone: phoneSchema.optional().or(z.literal("")).transform((v) => v || undefined),
 });
 
-export const customerAddressSchema = z.object({
-  label: z.string().trim().max(64).optional().or(z.literal("")).transform((v) => v || undefined),
-  fullName: z.string().trim().min(2, "Full name is required.").max(120),
-  phone: phoneSchema,
-  line1: z.string().trim().min(3, "Address line 1 is required.").max(255),
-  line2: z.string().trim().max(255).optional().or(z.literal("")).transform((v) => v || undefined),
-  city: z.string().trim().min(2, "City is required.").max(100),
-  district: z.string().trim().min(2, "District is required.").max(100),
-  stateCode: z
-    .string()
-    .trim()
-    .toUpperCase()
-    .refine((code) => VALID_STATE_CODES.has(code), "Please select a valid Indian state."),
-  pincode: z.string().trim().regex(/^[1-9][0-9]{5}$/, "Please enter a valid 6-digit PIN code."),
-  isDefault: z.boolean().optional().default(false),
-});
+export const customerAddressSchema = z
+  .object({
+    label: z.string().trim().max(64).optional().or(z.literal("")).transform((v) => v || undefined),
+    fullName: z.string().trim().min(2, "Full name is required.").max(120),
+    phone: phoneSchema,
+    line1: z.string().trim().min(3, "Address line 1 is required.").max(255),
+    line2: z.string().trim().max(255).optional().or(z.literal("")).transform((v) => v || undefined),
+    city: z.string().trim().min(2, "City is required.").max(100),
+    district: z.string().trim().min(2, "District is required.").max(100),
+    stateCode: z
+      .string()
+      .trim()
+      .toUpperCase()
+      .refine((code) => VALID_STATE_CODES.has(code), "Please select a valid Indian state."),
+    pincode: z.string().trim().regex(/^[1-9][0-9]{5}$/, "Please enter a valid 6-digit PIN code."),
+    isDefault: z.boolean().optional().default(false),
+  })
+  .superRefine((data, ctx) => {
+    if (VALID_STATE_CODES.has(data.stateCode) && !isDistrictInState(data.stateCode, data.district)) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ["district"],
+        message: "Please select a valid district for the selected state.",
+      });
+    }
+  });
 
 export const loginSchema = z.object({
   email: emailSchema,
@@ -89,21 +100,31 @@ export const applyCouponSchema = z.object({
     .nullable(),
 });
 
-export const shippingAddressSchema = z.object({
-  fullName: z.string().trim().min(2, "Full name is required.").max(120),
-  phone: phoneSchema,
-  email: emailSchema,
-  line1: z.string().trim().min(3, "Address line 1 is required.").max(255),
-  line2: z.string().trim().max(255).optional().or(z.literal("")).transform((v) => v || undefined),
-  city: z.string().trim().min(2, "City is required.").max(100),
-  district: z.string().trim().min(2, "District is required.").max(100),
-  stateCode: z
-    .string()
-    .trim()
-    .toUpperCase()
-    .refine((code) => VALID_STATE_CODES.has(code), "Please select a valid Indian state."),
-  pincode: z.string().trim().regex(/^[1-9][0-9]{5}$/, "Please enter a valid 6-digit PIN code."),
-});
+export const shippingAddressSchema = z
+  .object({
+    fullName: z.string().trim().min(2, "Full name is required.").max(120),
+    phone: phoneSchema,
+    email: emailSchema,
+    line1: z.string().trim().min(3, "Address line 1 is required.").max(255),
+    line2: z.string().trim().max(255).optional().or(z.literal("")).transform((v) => v || undefined),
+    city: z.string().trim().min(2, "City is required.").max(100),
+    district: z.string().trim().min(2, "District is required.").max(100),
+    stateCode: z
+      .string()
+      .trim()
+      .toUpperCase()
+      .refine((code) => VALID_STATE_CODES.has(code), "Please select a valid Indian state."),
+    pincode: z.string().trim().regex(/^[1-9][0-9]{5}$/, "Please enter a valid 6-digit PIN code."),
+  })
+  .superRefine((data, ctx) => {
+    if (VALID_STATE_CODES.has(data.stateCode) && !isDistrictInState(data.stateCode, data.district)) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ["district"],
+        message: "Please select a valid district for the selected state.",
+      });
+    }
+  });
 
 export const checkoutQuoteSchema = z.object({
   stateCode: z
@@ -128,26 +149,38 @@ export const checkoutQuoteSchema = z.object({
     .optional(),
 });
 
-export const createOrderSchema = z.object({
-  shippingAddress: shippingAddressSchema,
-  couponCode: z
-    .string()
-    .trim()
-    .max(64)
-    .optional()
-    .transform((v) => (v ? v.toUpperCase() : undefined)),
-  customerNotes: z.string().trim().max(500).optional().or(z.literal("")).transform((v) => v || undefined),
-  idempotencyKey: z.string().trim().min(8).max(128).optional(),
-  items: z
-    .array(
-      z.object({
-        variantId: z.string().trim().min(1).max(64),
-        quantity: z.number().int().min(1).max(MAX_LINE_QUANTITY),
-      }),
-    )
-    .max(50)
-    .optional(),
-});
+export const createOrderSchema = z
+  .object({
+    checkoutMode: z.enum(["bag", "buy_now"]).default("bag"),
+    paymentMethod: z.enum(["razorpay", "cod"]).default("razorpay"),
+    shippingAddress: shippingAddressSchema,
+    couponCode: z
+      .string()
+      .trim()
+      .max(64)
+      .optional()
+      .transform((v) => (v ? v.toUpperCase() : undefined)),
+    customerNotes: z.string().trim().max(500).optional().or(z.literal("")).transform((v) => v || undefined),
+    idempotencyKey: z.string().trim().min(8).max(128).optional(),
+    items: z
+      .array(
+        z.object({
+          variantId: z.string().trim().min(1).max(64),
+          quantity: z.number().int().min(1).max(MAX_LINE_QUANTITY),
+        }),
+      )
+      .max(50)
+      .optional(),
+  })
+  .superRefine((data, ctx) => {
+    if (data.checkoutMode === "buy_now" && (!data.items || data.items.length === 0)) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ["items"],
+        message: "Buy Now checkout requires at least one item.",
+      });
+    }
+  });
 
 export const trackOrderSchema = z
   .object({

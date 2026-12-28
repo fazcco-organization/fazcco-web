@@ -30,8 +30,9 @@ export async function POST(req: Request) {
 
     let items = body.items;
     let couponCode = body.couponCode;
+    const isBuyNow = body.checkoutMode === "buy_now";
 
-    if (!items || items.length === 0) {
+    if (!isBuyNow && (!items || items.length === 0)) {
       if (owner) {
         const cart = await getAuthoritativeCart(owner);
         items = cart.items.map((i) => ({ variantId: i.variantId, quantity: i.quantity }));
@@ -44,13 +45,14 @@ export async function POST(req: Request) {
     const idempotencyKey = req.headers.get("idempotency-key")?.trim() || body.idempotencyKey;
 
     const result = await createPendingOrder({
-      items,
+      items: items ?? [],
       shippingAddress: body.shippingAddress,
+      paymentMethod: body.paymentMethod,
       couponCode,
       customerNotes: body.customerNotes,
       idempotencyKey,
       userId,
-      cartOwner: owner ?? undefined,
+      cartOwner: isBuyNow ? undefined : (owner ?? undefined),
     });
 
     return NextResponse.json(
