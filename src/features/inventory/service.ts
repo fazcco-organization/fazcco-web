@@ -1,4 +1,4 @@
-import { and, asc, eq, lte, sql } from "drizzle-orm";
+import { and, asc, eq, inArray, lte, ne, sql } from "drizzle-orm";
 import { releaseCouponUsageInTx } from "@/features/coupons/service";
 import { getDb, withTransaction, type DbExecutor, type FazccoDb } from "@/lib/db";
 import { inventory, inventoryMovements, inventoryReservations, orders, orderStatusHistory } from "@/lib/db/schema";
@@ -231,13 +231,29 @@ export async function commitOrderReservationsInTx(
 
 /**
  * Releases expired pending-payment stock reservations and transitions their unpaid orders to `cancelled`.
- * Designed to be called from `/api/jobs/release-reservations` (portable across Vercel Cron & Hostinger cron).
+ * Designed to be called both from `/api/jobs/release-reservations` and lazily when checkout/quote
+ * encounters insufficient stock, so expired 20-minute reservations never block stock for hours.
  */
-export async function releaseExpiredReservations(db: FazccoDb = getDb(), now = new Date()): Promise<{ ordersCancelled: number; reservationsReleased: number }> {
+export async function releaseExpiredReservations(
+  db: FazccoDb = getDb(),
+  now = new Date(),
+  opts: { variantIds?: number[]; limit?: number } = {},
+): Promise<{ ordersCancelled: number; reservationsReleased: number }> {
+  if (opts.variantIds && opts.variantIds.length === 0) {
+    return { ordersCancelled: 0, reservationsReleased: 0 };
+  }
+
+  const limit = Math.max(1, Math.min(200, opts.limit ?? 50));
+  const conditions = [eq(inventoryReservations.status, "active"), lte(inventoryReservations.expiresAt, now)];
+  if (opts.variantIds && opts.variantIds.length > 0) {
+    conditions.push(inArray(inventoryReservations.variantId, opts.variantIds));
+  }
+
   const expiredRows = await db
     .select({ orderId: inventoryReservations.orderId })
     .from(inventoryReservations)
-    .where(and(eq(inventoryReservations.status, "active"), lte(inventoryReservations.expiresAt, now)));
+    .where(and(...conditions))
+    .limit(limit);
 
   const uniqueOrderIds = [...new Set(expiredRows.map((r) => r.orderId))];
   let ordersCancelled = 0;
@@ -249,17 +265,20 @@ export async function releaseExpiredReservations(db: FazccoDb = getDb(), now = n
       const order = orderRows[0];
       if (!order) return;
 
-      // Never release stock for an order whose payment was already captured/paid
+      // Never release stock for paid, non-pending, or still-valid unexpired orders
       if (order.paymentStatus === "paid") return;
+      if (order.status !== "pending_payment") return;
+      if (order.reservationExpiresAt && order.reservationExpiresAt > now) return;
 
       const released = await releaseOrderReservationsInTx(tx, orderId, "expired", "Pending payment reservation expired");
       reservationsReleased += released;
 
-      if (released > 0 && order.status === "pending_payment") {
+      if (released > 0) {
+        const nextPaymentStatus = order.paymentStatus === "authorized" ? "authorized" : "failed";
         const [upd] = await tx
           .update(orders)
-          .set({ status: "cancelled", paymentStatus: "failed", updatedAt: now })
-          .where(and(eq(orders.id, orderId), eq(orders.status, "pending_payment")));
+          .set({ status: "cancelled", paymentStatus: nextPaymentStatus, updatedAt: now })
+          .where(and(eq(orders.id, orderId), eq(orders.status, "pending_payment"), ne(orders.paymentStatus, "paid")));
 
         if (upd.affectedRows === 1) {
           await releaseCouponUsageInTx(tx, orderId);

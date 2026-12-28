@@ -3,6 +3,7 @@ import { ConflictError } from "@/lib/errors";
 
 export const ORDER_STATUS_TRANSITIONS: Record<OrderStatus, readonly OrderStatus[]> = {
   pending_payment: ["confirmed", "cancelled"],
+  payment_review: ["confirmed", "refunded"],
   confirmed: ["processing", "cancelled", "refunded"],
   processing: ["packed", "cancelled", "refunded"],
   packed: ["shipped", "cancelled"],

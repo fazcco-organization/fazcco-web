@@ -30,6 +30,7 @@ export default async function AdminOrderDetailPage({
   }
 
   const canWrite = hasAdminPermission(admin, "orders:write");
+  const canRefund = hasAdminPermission(admin, "orders:refund");
   const { orderNumber } = await params;
   const resolvedSearch = await searchParams;
   const rawReturnTo = Array.isArray(resolvedSearch.returnTo) ? resolvedSearch.returnTo[0] : resolvedSearch.returnTo;
@@ -71,7 +72,7 @@ export default async function AdminOrderDetailPage({
           </StatePanel>
         </div>
       ) : (
-        <AdminOrderDetail initialOrder={order} canWrite={canWrite} backHref={backHref} />
+        <AdminOrderDetail initialOrder={order} canWrite={canWrite} canRefund={canRefund} backHref={backHref} />
       )}
     </div>
   );

@@ -1,7 +1,7 @@
 import { boolean, char, index, int, mysqlEnum, mysqlTable, text, uniqueIndex, varchar } from "drizzle-orm/mysql-core";
 import { products, productVariants } from "./catalog";
 import { createdAt, fkId, paise, pk, publicId, updatedAt, utcDatetime } from "./common";
-import { users } from "./identity";
+import { adminUsers, users } from "./identity";
 
 export const carts = mysqlTable(
   "carts",
@@ -83,6 +83,7 @@ export const shippingRules = mysqlTable(
 
 export const ORDER_STATUS_VALUES = [
   "pending_payment",
+  "payment_review",
   "confirmed",
   "processing",
   "packed",
@@ -261,6 +262,7 @@ export const payments = mysqlTable(
     currency: char("currency", { length: 3 }).notNull().default("INR"),
     status: mysqlEnum("status", ["created", "pending", "authorized", "captured", "failed", "refunded"]).notNull().default("created"),
     failureReason: varchar("failure_reason", { length: 255 }),
+    capturedAt: utcDatetime("captured_at"),
     createdAt: createdAt(),
     updatedAt: updatedAt(),
   },
@@ -271,6 +273,9 @@ export const payments = mysqlTable(
   ],
 );
 
+export const PAYMENT_EVENT_STATUS_VALUES = ["received", "processing", "processed", "failed"] as const;
+export type PaymentEventStatus = (typeof PAYMENT_EVENT_STATUS_VALUES)[number];
+
 export const paymentEvents = mysqlTable(
   "payment_events",
   {
@@ -278,6 +283,10 @@ export const paymentEvents = mysqlTable(
     provider: varchar("provider", { length: 32 }).notNull(),
     providerEventId: varchar("provider_event_id", { length: 128 }).notNull(),
     eventType: varchar("event_type", { length: 64 }).notNull(),
+    status: mysqlEnum("status", PAYMENT_EVENT_STATUS_VALUES).notNull().default("received"),
+    attempts: int("attempts", { unsigned: true }).notNull().default(0),
+    lockedAt: utcDatetime("locked_at"),
+    lastError: varchar("last_error", { length: 255 }),
     paymentId: fkId("payment_id").references(() => payments.id, { onDelete: "set null" }),
     orderId: fkId("order_id").references(() => orders.id, { onDelete: "set null" }),
     payloadJson: text("payload_json").notNull(),
@@ -287,5 +296,43 @@ export const paymentEvents = mysqlTable(
   (t) => [
     uniqueIndex("uq_payment_events_provider_event").on(t.provider, t.providerEventId),
     index("idx_payment_events_order_id").on(t.orderId),
+    index("idx_payment_events_status_locked").on(t.status, t.lockedAt),
+  ],
+);
+
+export const PAYMENT_REFUND_STATUS_VALUES = ["pending", "uncertain", "processed", "failed"] as const;
+export type PaymentRefundStatus = (typeof PAYMENT_REFUND_STATUS_VALUES)[number];
+
+export const paymentRefunds = mysqlTable(
+  "payment_refunds",
+  {
+    id: pk(),
+    publicId: publicId(),
+    orderId: fkId("order_id")
+      .notNull()
+      .references(() => orders.id, { onDelete: "restrict" }),
+    paymentId: fkId("payment_id")
+      .notNull()
+      .references(() => payments.id, { onDelete: "restrict" }),
+    provider: varchar("provider", { length: 32 }).notNull().default("razorpay"),
+    providerRefundId: varchar("provider_refund_id", { length: 128 }),
+    idempotencyKey: varchar("idempotency_key", { length: 64 }).notNull(),
+    requestPayloadJson: text("request_payload_json").notNull(),
+    amountPaise: paise("amount_paise").notNull(),
+    currency: char("currency", { length: 3 }).notNull().default("INR"),
+    reason: varchar("reason", { length: 255 }),
+    status: mysqlEnum("status", PAYMENT_REFUND_STATUS_VALUES).notNull().default("pending"),
+    failureReason: varchar("failure_reason", { length: 255 }),
+    initiatedByAdminId: fkId("initiated_by_admin_id").references(() => adminUsers.id, { onDelete: "set null" }),
+    lockedAt: utcDatetime("locked_at"),
+    lastReconciledAt: utcDatetime("last_reconciled_at"),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
+  },
+  (t) => [
+    uniqueIndex("uq_payment_refunds_idempotency_key").on(t.idempotencyKey),
+    uniqueIndex("uq_payment_refunds_provider_refund_id").on(t.providerRefundId),
+    index("idx_payment_refunds_order_status").on(t.orderId, t.status),
+    index("idx_payment_refunds_status_updated").on(t.status, t.updatedAt),
   ],
 );

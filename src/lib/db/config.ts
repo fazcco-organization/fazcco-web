@@ -10,6 +10,7 @@ export type DbEnvInput = {
   DB_SSL?: string;
   DB_SSL_CA_PATH?: string;
   DB_POOL_SIZE?: number | string;
+  DB_QUEUE_LIMIT?: number | string;
   DB_CONNECT_TIMEOUT_MS?: number | string;
   /** Optional fallback URI when DB_HOST is not set (used by isolated test/CLI helpers). Must not be combined with DB_HOST. */
   DATABASE_URL?: string;
@@ -50,9 +51,12 @@ export function buildPoolOptions(env: DbEnvInput = process.env): PoolOptions {
     throw new Error("Conflicting database configuration: set either DB_HOST/DB_* variables or DATABASE_URL, not both.");
   }
 
-  const defaultPoolSize = isServerlessRuntime(env) ? 3 : 5;
+  const serverless = isServerlessRuntime(env);
+  const defaultPoolSize = serverless ? 3 : 5;
   const rawPoolSize = parsePositiveInt(env.DB_POOL_SIZE, defaultPoolSize);
   const connectionLimit = Math.max(1, Math.min(50, rawPoolSize));
+  const defaultQueueLimit = serverless ? 10 : 20;
+  const queueLimit = Math.max(1, Math.min(100, parsePositiveInt(env.DB_QUEUE_LIMIT, defaultQueueLimit)));
   const connectTimeout = parsePositiveInt(env.DB_CONNECT_TIMEOUT_MS, 10_000);
 
   let host = env.DB_HOST?.trim() || "";
@@ -105,8 +109,9 @@ export function buildPoolOptions(env: DbEnvInput = process.env): PoolOptions {
     decimalNumbers: true,
     waitForConnections: true,
     connectionLimit,
-    maxIdle: Math.min(connectionLimit, 3),
-    idleTimeout: 60_000,
+    queueLimit,
+    maxIdle: Math.min(connectionLimit, serverless ? 2 : 3),
+    idleTimeout: serverless ? 30_000 : 60_000,
     enableKeepAlive: true,
     keepAliveInitialDelay: 10_000,
     connectTimeout,

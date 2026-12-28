@@ -19,7 +19,21 @@ describe("buildPoolOptions (canonical DB_* config for TiDB Cloud & Hostinger MyS
     expect(opts.timezone).toBe("Z");
     expect(opts.charset).toBe("utf8mb4");
     expect(opts.connectionLimit).toBe(3); // serverless default
+    expect(opts.queueLimit).toBe(10); // bounded serverless queue
+    expect(opts.maxIdle).toBe(2);
+    expect(opts.idleTimeout).toBe(30_000);
     expect(opts.ssl).toMatchObject({ minVersion: "TLSv1.2", rejectUnauthorized: true });
+  });
+
+  it("bounds DB_QUEUE_LIMIT within safe limits", () => {
+    expect(
+      buildPoolOptions({
+        DB_HOST: "gateway01.ap-southeast-1.prod.aws.tidbcloud.com",
+        DB_DATABASE: "fazcco-web-db",
+        DB_QUEUE_LIMIT: "500",
+        VERCEL: "1",
+      }).queueLimit,
+    ).toBe(100);
   });
 
   it("auto-enables TLSv1.2 for *.tidbcloud.com hosts even if DB_SSL is omitted", () => {
