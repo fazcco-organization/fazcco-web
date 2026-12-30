@@ -212,6 +212,11 @@ export default function AdminOrderDetail({
     (order.status === "payment_review" ||
       order.paymentStatus === "authorized" ||
       refunds.some((r) => r.status === "pending" || r.status === "uncertain"));
+  const canConfirmCodCash =
+    canWrite &&
+    order.paymentStatus === "pending" &&
+    !["cancelled", "refunded", "pending_payment"].includes(order.status) &&
+    order.payments.some((p) => p.provider === "cod");
 
   async function handleRecoverFulfill() {
     if (recoveryBusy) return;
@@ -294,6 +299,31 @@ export default function AdminOrderDetail({
       }
       setOrder(json.order as AdminOrderDetailDto);
       setSuccess("Payment and refund state reconciled with Razorpay.");
+    } catch {
+      setError("Unable to reach the server. Please try again.");
+    } finally {
+      setRecoveryBusy(false);
+    }
+  }
+
+  async function handleConfirmCodCashCollected() {
+    if (recoveryBusy || !canConfirmCodCash) return;
+    setRecoveryBusy(true);
+    setError(null);
+    setSuccess(null);
+    try {
+      const res = await fetch(`/api/admin/orders/${encodeURIComponent(order.orderNumber)}/cod-collected`, {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({}),
+      });
+      const json = await res.json();
+      if (!res.ok) {
+        setError(json.error?.message ?? "Could not confirm COD cash collection.");
+        return;
+      }
+      setOrder(json.order as AdminOrderDetailDto);
+      setSuccess("COD cash collection confirmed and marked paid.");
     } catch {
       setError("Unable to reach the server. Please try again.");
     } finally {
@@ -697,7 +727,7 @@ export default function AdminOrderDetail({
               </ul>
             )}
 
-            {(order.status === "payment_review" || refunds.length > 0 || canIssueRefund || canReconcile) && (
+            {(order.status === "payment_review" || refunds.length > 0 || canIssueRefund || canReconcile || canConfirmCodCash) && (
               <div className="mt-4 space-y-3 border-t border-ink/15 pt-4">
                 <h3 className={adminType.subHeading}>
                   Payment Recovery &amp; Refunds
@@ -808,6 +838,17 @@ export default function AdminOrderDetail({
                     disabled={recoveryBusy}
                   >
                     {recoveryBusy ? "Reconciling…" : "Reconcile with Razorpay"}
+                  </Button>
+                )}
+
+                {canConfirmCodCash && (
+                  <Button
+                    variant="outline"
+                    className="w-full"
+                    onClick={() => void handleConfirmCodCashCollected()}
+                    disabled={recoveryBusy}
+                  >
+                    {recoveryBusy ? "Confirming…" : "Confirm COD Cash Collected"}
                   </Button>
                 )}
               </div>

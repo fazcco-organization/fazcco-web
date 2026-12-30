@@ -1412,3 +1412,115 @@ export async function reconcileAdminOrder(
     throw err;
   }
 }
+
+/**
+ * Explicitly confirms cash collection for a Cash on Delivery (COD) order.
+ * - Rejects non-COD orders and orders in `cancelled`, `refunded`, or `pending_payment` status.
+ * - Idempotent: if `orders.paymentStatus === "paid"` and the COD `payments` row is already `"captured"`,
+ *   returns current order detail without inserting duplicate history or audit rows.
+ */
+export async function confirmAdminCodCashCollected(
+  orderNumber: string,
+  input: { note?: string },
+  actor: AdminOrderActor,
+  db: FazccoDb = getDb(),
+): Promise<AdminOrderDetailDto> {
+  const normalized = normalizeOrderNumber(orderNumber);
+  const trimmedNote = input.note?.trim() || null;
+
+  try {
+    await withTransaction(async (tx) => {
+      const now = new Date();
+      const orderQuery = tx
+        .select({
+          id: orders.id,
+          publicId: orders.publicId,
+          orderNumber: orders.orderNumber,
+          status: orders.status,
+          paymentStatus: orders.paymentStatus,
+        })
+        .from(orders)
+        .where(eq(orders.orderNumber, normalized))
+        .limit(1);
+      const orderRows = await (typeof orderQuery.for === "function" ? orderQuery.for("update") : orderQuery);
+      const order = orderRows[0];
+      if (!order) {
+        throw new NotFoundError("Order not found.");
+      }
+
+      const codPayments = await tx
+        .select()
+        .from(payments)
+        .where(and(eq(payments.orderId, order.id), eq(payments.provider, "cod")))
+        .orderBy(desc(payments.id))
+        .limit(1);
+      const codPayment = codPayments[0];
+      if (!codPayment) {
+        throw new ConflictError("Only Cash on Delivery orders can be marked as cash collected.");
+      }
+
+      if (order.status === "cancelled" || order.status === "refunded" || order.status === "pending_payment") {
+        throw new ConflictError(`COD cash collection cannot be confirmed in status "${order.status}".`);
+      }
+
+      if (order.paymentStatus === "paid" && codPayment.status === "captured") {
+        return;
+      }
+
+      if (order.paymentStatus !== "pending") {
+        throw new ConflictError(`COD payment cannot be marked paid from payment status "${order.paymentStatus}".`);
+      }
+
+      const [orderUpd] = await tx
+        .update(orders)
+        .set({ paymentStatus: "paid", updatedAt: now })
+        .where(and(eq(orders.id, order.id), eq(orders.paymentStatus, "pending")));
+
+      if (orderUpd.affectedRows !== 1) {
+        throw new ConflictError("Order payment status changed concurrently. Refresh and try again.");
+      }
+
+      const [payUpd] = await tx
+        .update(payments)
+        .set({
+          status: "captured",
+          capturedAt: codPayment.capturedAt ?? now,
+          updatedAt: now,
+        })
+        .where(and(eq(payments.id, codPayment.id), inArray(payments.status, ["created", "pending"])));
+
+      if (payUpd.affectedRows !== 1) {
+        throw new ConflictError("COD payment record changed concurrently. Refresh and try again.");
+      }
+
+      await tx.insert(orderStatusHistory).values({
+        orderId: order.id,
+        fromStatus: order.status,
+        toStatus: order.status,
+        note: trimmedNote ?? "COD cash collection confirmed by admin",
+        actorType: "admin",
+        actorId: actor.adminPublicId,
+      });
+
+      await recordAdminAuditLogInTx(tx, {
+        adminPublicId: actor.adminPublicId,
+        action: "order.cod_cash_collected",
+        entityType: "order",
+        entityId: order.publicId,
+        metadata: {
+          orderNumber: order.orderNumber,
+          paymentPublicId: codPayment.publicId,
+          ...(trimmedNote ? { note: trimmedNote } : {}),
+        },
+        ip: actor.ip,
+      });
+    }, db);
+
+    return await getAdminOrderDetail(normalized, db);
+  } catch (err) {
+    if (classifyDbError(err) === "unavailable") {
+      throw new DatabaseUnavailableError("Orders are temporarily unavailable.");
+    }
+    throw err;
+  }
+}
