@@ -1,6 +1,6 @@
 import "server-only";
 import { createHmac } from "node:crypto";
-import { and, desc, eq, inArray, isNull, like, or, sql, type SQL } from "drizzle-orm";
+import { and, desc, eq, inArray, isNull, sql, type SQL } from "drizzle-orm";
 import { recordAdminAuditLogInTx } from "@/features/admin/audit";
 import { revokeAllCustomerSessions } from "@/lib/auth/customer-auth";
 import { timingSafeEqualStrings } from "@/lib/auth/tokens";
@@ -197,6 +197,70 @@ function isPaidLifetimeOrder(o: { paymentStatus: PaymentStatus; status: OrderSta
   return o.paymentStatus === "paid" && o.status !== "cancelled" && o.status !== "refunded";
 }
 
+function extractExecuteRows<T>(result: unknown): T[] {
+  if (Array.isArray(result)) {
+    if (result.length > 0 && Array.isArray(result[0])) {
+      return result[0] as T[];
+    }
+    return result as T[];
+  }
+  return [];
+}
+
+function buildRegisteredWhereSql(statusFilter: "all" | "active" | "inactive", searchTerm: string): SQL {
+  const parts: SQL[] = [];
+  if (statusFilter === "active") {
+    parts.push(sql`${users.isActive} = true`);
+  } else if (statusFilter === "inactive") {
+    parts.push(sql`${users.isActive} = false`);
+  }
+  if (searchTerm) {
+    const pattern = `%${escapeLike(searchTerm)}%`;
+    parts.push(
+      sql`(${users.name} LIKE ${pattern} OR ${users.email} LIKE ${pattern} OR ${users.phone} LIKE ${pattern})`,
+    );
+  }
+  if (parts.length === 0) return sql`1 = 1`;
+  return sql.join(parts, sql` AND `);
+}
+
+function buildGuestHavingSql(searchTerm: string): SQL | null {
+  if (!searchTerm) return null;
+  const pattern = `%${escapeLike(searchTerm)}%`;
+  return sql`(
+    LOWER(SUBSTRING_INDEX(GROUP_CONCAT(COALESCE(NULLIF(TRIM(${orderAddresses.fullName}), ''), 'Guest') ORDER BY ${orders.createdAt} DESC, ${orders.id} DESC SEPARATOR '|||'), '|||', 1)) LIKE LOWER(${pattern})
+    OR LOWER(${orders.guestEmail}) LIKE LOWER(${pattern})
+    OR LOWER(SUBSTRING_INDEX(GROUP_CONCAT(COALESCE(${orders.guestPhone}, '') ORDER BY ${orders.createdAt} DESC, ${orders.id} DESC SEPARATOR '|||'), '|||', 1)) LIKE LOWER(${pattern})
+  )`;
+}
+
+function buildOrderBySql(sort: AdminCustomerSort): SQL {
+  switch (sort) {
+    case "created_asc":
+      return sql`dateAt ASC, email ASC, customerType ASC`;
+    case "spent_desc":
+      return sql`lifetimeSpentPaise DESC, totalOrders DESC, dateAt DESC, email ASC, customerType ASC`;
+    case "orders_desc":
+      return sql`totalOrders DESC, lifetimeSpentPaise DESC, dateAt DESC, email ASC, customerType ASC`;
+    case "created_desc":
+    default:
+      return sql`dateAt DESC, email ASC, customerType ASC`;
+  }
+}
+
+type CustomerUnionRow = {
+  customerType: AdminCustomerType;
+  publicId: string | null;
+  name: string | null;
+  email: string;
+  phone: string | null;
+  isActive: number | boolean;
+  emailVerified: number | boolean;
+  dateAt: Date | string;
+  totalOrders: number | string;
+  lifetimeSpentPaise: number | string;
+};
+
 export async function listAdminCustomers(
   opts: AdminCustomerListQuery = {},
   db: FazccoDb = getDb(),
@@ -225,122 +289,132 @@ export async function listAdminCustomers(
       guestCustomers,
     };
 
-    const items: AdminCustomerSummaryDto[] = [];
+    const includeRegistered = typeFilter !== "guest";
+    const includeGuest = typeFilter !== "registered" && statusFilter === "all";
 
-    if (typeFilter !== "guest") {
-      const regConditions: SQL[] = [];
-      if (statusFilter === "active") {
-        regConditions.push(eq(users.isActive, true));
-      } else if (statusFilter === "inactive") {
-        regConditions.push(eq(users.isActive, false));
-      }
-      if (searchTerm) {
-        const pattern = `%${escapeLike(searchTerm)}%`;
-        const qCond = or(like(users.name, pattern), like(users.email, pattern), like(users.phone, pattern));
-        if (qCond) regConditions.push(qCond);
-      }
-
-      const regRows = await db
-        .select({
-          publicId: users.publicId,
-          name: users.name,
-          email: users.email,
-          phone: users.phone,
-          isActive: users.isActive,
-          emailVerifiedAt: users.emailVerifiedAt,
-          createdAt: users.createdAt,
-          totalOrders: sql<number>`COUNT(${orders.id})`,
-          lifetimeSpentPaise: sql<number>`COALESCE(SUM(CASE WHEN ${orders.paymentStatus} = 'paid' AND ${orders.status} NOT IN ('cancelled', 'refunded') THEN ${orders.totalPaise} ELSE 0 END), 0)`,
-        })
-        .from(users)
-        .leftJoin(orders, eq(orders.userId, users.id))
-        .where(regConditions.length > 0 ? and(...regConditions) : undefined)
-        .groupBy(users.id);
-
-      for (const r of regRows) {
-        items.push({
-          id: computeRegisteredCustomerId(r.publicId),
-          customerType: "registered",
-          name: r.name,
-          email: r.email,
-          phone: r.phone,
-          accountStatus: r.isActive ? "active" : "inactive",
-          emailVerified: Boolean(r.emailVerifiedAt),
-          dateAt: toDate(r.createdAt),
-          totalOrders: toInt(r.totalOrders),
-          lifetimeSpentPaise: toInt(r.lifetimeSpentPaise),
-        });
-      }
+    if (!includeRegistered && !includeGuest) {
+      return { items: [], summary, total: 0, page: 1, pageSize, totalPages: 1 };
     }
 
-    if (typeFilter !== "registered" && statusFilter === "all") {
-      const guestRows = await db
-        .select({
-          email: orders.guestEmail,
-          latestName: sql<string>`SUBSTRING_INDEX(GROUP_CONCAT(COALESCE(NULLIF(TRIM(${orderAddresses.fullName}), ''), 'Guest') ORDER BY ${orders.createdAt} DESC, ${orders.id} DESC SEPARATOR '|||'), '|||', 1)`,
-          latestPhone: sql<string>`SUBSTRING_INDEX(GROUP_CONCAT(COALESCE(${orders.guestPhone}, '') ORDER BY ${orders.createdAt} DESC, ${orders.id} DESC SEPARATOR '|||'), '|||', 1)`,
-          firstOrderAt: sql<Date>`MIN(${orders.createdAt})`,
-          totalOrders: sql<number>`COUNT(${orders.id})`,
-          lifetimeSpentPaise: sql<number>`COALESCE(SUM(CASE WHEN ${orders.paymentStatus} = 'paid' AND ${orders.status} NOT IN ('cancelled', 'refunded') THEN ${orders.totalPaise} ELSE 0 END), 0)`,
-        })
-        .from(orders)
-        .leftJoin(
-          orderAddresses,
-          and(eq(orderAddresses.orderId, orders.id), eq(orderAddresses.kind, "shipping")),
-        )
-        .where(isNull(orders.userId))
-        .groupBy(orders.guestEmail);
+    const regWhereSql = buildRegisteredWhereSql(statusFilter, searchTerm);
+    const guestHavingSql = buildGuestHavingSql(searchTerm);
 
-      const lowerSearch = searchTerm.toLowerCase();
-      for (const g of guestRows) {
-        const name = g.latestName?.trim() || "Guest";
-        const email = normalizeGuestEmail(g.email);
-        const phone = g.latestPhone?.trim() || null;
+    const [filteredRegCount, filteredGuestCount] = await Promise.all([
+      includeRegistered
+        ? db
+            .execute(sql`SELECT COUNT(*) AS count FROM ${users} WHERE ${regWhereSql}`)
+            .then((res) => toInt(extractExecuteRows<{ count: number | string }>(res)[0]?.count))
+        : Promise.resolve(0),
+      includeGuest
+        ? guestHavingSql
+          ? db
+              .execute(
+                sql`SELECT COUNT(*) AS count FROM (
+                  SELECT ${orders.guestEmail}
+                  FROM ${orders}
+                  LEFT JOIN ${orderAddresses} ON ${orderAddresses.orderId} = ${orders.id} AND ${orderAddresses.kind} = 'shipping'
+                  WHERE ${orders.userId} IS NULL
+                  GROUP BY ${orders.guestEmail}
+                  HAVING ${guestHavingSql}
+                ) AS filtered_guests`,
+              )
+              .then((res) => toInt(extractExecuteRows<{ count: number | string }>(res)[0]?.count))
+          : Promise.resolve(guestCustomers)
+        : Promise.resolve(0),
+    ]);
 
-        if (lowerSearch) {
-          const matches =
-            name.toLowerCase().includes(lowerSearch) ||
-            email.toLowerCase().includes(lowerSearch) ||
-            (phone ?? "").toLowerCase().includes(lowerSearch);
-          if (!matches) continue;
-        }
-
-        items.push({
-          id: computeGuestCustomerId(email),
-          customerType: "guest",
-          name,
-          email,
-          phone,
-          accountStatus: "not_applicable",
-          emailVerified: false,
-          dateAt: toDate(g.firstOrderAt),
-          totalOrders: toInt(g.totalOrders),
-          lifetimeSpentPaise: toInt(g.lifetimeSpentPaise),
-        });
-      }
-    }
-
-    items.sort((a, b) => {
-      switch (sort) {
-        case "created_asc":
-          return a.dateAt.getTime() - b.dateAt.getTime() || a.email.localeCompare(b.email);
-        case "spent_desc":
-          return b.lifetimeSpentPaise - a.lifetimeSpentPaise || b.totalOrders - a.totalOrders || b.dateAt.getTime() - a.dateAt.getTime();
-        case "orders_desc":
-          return b.totalOrders - a.totalOrders || b.lifetimeSpentPaise - a.lifetimeSpentPaise || b.dateAt.getTime() - a.dateAt.getTime();
-        case "created_desc":
-        default:
-          return b.dateAt.getTime() - a.dateAt.getTime() || a.email.localeCompare(b.email);
-      }
-    });
-
-    const total = items.length;
+    const total = filteredRegCount + filteredGuestCount;
     const totalPages = Math.max(1, Math.ceil(total / pageSize));
     const safePage = Math.min(page, totalPages);
     const offset = (safePage - 1) * pageSize;
 
+    if (total === 0) {
+      return { items: [], summary, total: 0, page: 1, pageSize, totalPages: 1 };
+    }
+
+    const regBranchSql = sql`
+      SELECT
+        'registered' AS customerType,
+        ${users.publicId} AS publicId,
+        ${users.name} AS name,
+        ${users.email} AS email,
+        ${users.phone} AS phone,
+        ${users.isActive} AS isActive,
+        IF(${users.emailVerifiedAt} IS NOT NULL, 1, 0) AS emailVerified,
+        ${users.createdAt} AS dateAt,
+        COUNT(${orders.id}) AS totalOrders,
+        COALESCE(SUM(CASE WHEN ${orders.paymentStatus} = 'paid' AND ${orders.status} NOT IN ('cancelled', 'refunded') THEN ${orders.totalPaise} ELSE 0 END), 0) AS lifetimeSpentPaise
+      FROM ${users}
+      LEFT JOIN ${orders} ON ${orders.userId} = ${users.id}
+      WHERE ${regWhereSql}
+      GROUP BY ${users.id}
+    `;
+
+    const guestBranchSql = sql`
+      SELECT
+        'guest' AS customerType,
+        NULL AS publicId,
+        SUBSTRING_INDEX(GROUP_CONCAT(COALESCE(NULLIF(TRIM(${orderAddresses.fullName}), ''), 'Guest') ORDER BY ${orders.createdAt} DESC, ${orders.id} DESC SEPARATOR '|||'), '|||', 1) AS name,
+        LOWER(TRIM(${orders.guestEmail})) AS email,
+        NULLIF(SUBSTRING_INDEX(GROUP_CONCAT(COALESCE(${orders.guestPhone}, '') ORDER BY ${orders.createdAt} DESC, ${orders.id} DESC SEPARATOR '|||'), '|||', 1), '') AS phone,
+        0 AS isActive,
+        0 AS emailVerified,
+        MIN(${orders.createdAt}) AS dateAt,
+        COUNT(${orders.id}) AS totalOrders,
+        COALESCE(SUM(CASE WHEN ${orders.paymentStatus} = 'paid' AND ${orders.status} NOT IN ('cancelled', 'refunded') THEN ${orders.totalPaise} ELSE 0 END), 0) AS lifetimeSpentPaise
+      FROM ${orders}
+      LEFT JOIN ${orderAddresses} ON ${orderAddresses.orderId} = ${orders.id} AND ${orderAddresses.kind} = 'shipping'
+      WHERE ${orders.userId} IS NULL
+      GROUP BY ${orders.guestEmail}
+      ${guestHavingSql ? sql`HAVING ${guestHavingSql}` : sql``}
+    `;
+
+    const unionBodySql =
+      includeRegistered && includeGuest
+        ? sql`${regBranchSql} UNION ALL ${guestBranchSql}`
+        : includeRegistered
+          ? regBranchSql
+          : guestBranchSql;
+
+    const orderBySql = buildOrderBySql(sort);
+    const pageResult = await db.execute(
+      sql`SELECT * FROM (${unionBodySql}) AS customers_page ORDER BY ${orderBySql} LIMIT ${pageSize} OFFSET ${offset}`,
+    );
+
+    const rows = extractExecuteRows<CustomerUnionRow>(pageResult);
+    const items: AdminCustomerSummaryDto[] = rows.map((row) => {
+      if (row.customerType === "registered") {
+        return {
+          id: computeRegisteredCustomerId(String(row.publicId ?? "")),
+          customerType: "registered",
+          name: String(row.name ?? ""),
+          email: String(row.email),
+          phone: row.phone ? String(row.phone) : null,
+          accountStatus: Boolean(Number(row.isActive)) ? "active" : "inactive",
+          emailVerified: Boolean(Number(row.emailVerified)),
+          dateAt: toDate(row.dateAt),
+          totalOrders: toInt(row.totalOrders),
+          lifetimeSpentPaise: toInt(row.lifetimeSpentPaise),
+        };
+      }
+
+      const email = normalizeGuestEmail(String(row.email));
+      return {
+        id: computeGuestCustomerId(email),
+        customerType: "guest",
+        name: row.name?.trim() || "Guest",
+        email,
+        phone: row.phone?.trim() || null,
+        accountStatus: "not_applicable",
+        emailVerified: false,
+        dateAt: toDate(row.dateAt),
+        totalOrders: toInt(row.totalOrders),
+        lifetimeSpentPaise: toInt(row.lifetimeSpentPaise),
+      };
+    });
+
     return {
-      items: items.slice(offset, offset + pageSize),
+      items,
       summary,
       total,
       page: safePage,

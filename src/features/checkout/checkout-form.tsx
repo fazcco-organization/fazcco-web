@@ -286,8 +286,30 @@ export default function CheckoutForm({
     }
   }
 
+  const mobileItemCount = checkoutLines.reduce((n, l) => n + l.quantity, 0);
+  const mobileDisplayTotal = activeQuote
+    ? activeQuote.totalPaise
+    : checkoutLines.reduce((n, l) => n + l.quantity * l.displayPricePaise, 0);
+
   return (
-    <div className="mt-8 grid items-start gap-10 lg:grid-cols-[1.4fr_1fr] lg:gap-14">
+    <div className="mt-8 grid items-start gap-8 lg:grid-cols-[1.4fr_1fr] lg:gap-14">
+      <details className="group border border-ink/20 bg-white/50 p-4 lg:hidden">
+        <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-3 text-sm font-semibold [&::-webkit-details-marker]:hidden">
+          <span className="flex items-center gap-2">
+            <span>Order summary ({mobileItemCount} {mobileItemCount === 1 ? "item" : "items"})</span>
+            <Icon name="chevron" className="size-4 rotate-90 transition-transform group-open:-rotate-90" />
+          </span>
+          <span className="font-display text-lg">
+            {quoteLoading ? "…" : `₹${(mobileDisplayTotal / 100).toLocaleString("en-IN")}`}
+          </span>
+        </summary>
+        <div className="mt-4 border-t border-ink/15 pt-4">
+          <OrderSummary quote={activeQuote} quoteLoading={quoteLoading} lines={checkoutLines}>
+            <div className="mt-4 border-t border-ink/15 pt-4"><BagLines editable={false} lines={checkoutLines} /></div>
+          </OrderSummary>
+        </div>
+      </details>
+
       <form id="checkout-form" className="grid gap-8" onSubmit={handleSubmit}>
         <p className="text-sm">
           Checking out as a guest. Already have an account?{" "}
@@ -453,7 +475,7 @@ export default function CheckoutForm({
         </p>
       </form>
 
-      <aside aria-label="Order summary" className="lg:sticky lg:top-6">
+      <aside aria-label="Order summary" className="hidden lg:block lg:sticky lg:top-6">
         <OrderSummary quote={activeQuote} quoteLoading={quoteLoading} lines={checkoutLines}>
           <div className="mt-5 border-t border-ink/15 pt-5"><BagLines editable={false} lines={checkoutLines} /></div>
           {buyNowItem ? (

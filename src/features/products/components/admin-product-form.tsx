@@ -12,7 +12,9 @@ import { adminType } from "@/features/admin/typography";
 import MediaPickerModal from "@/features/media/components/media-picker-modal";
 import type { MediaAssetDto } from "@/features/media/service";
 import type { AdminProductDetailDto, ProductStatus } from "../admin-service";
+import type { ProductFaqItem } from "../supplementary";
 import type { PackStyle } from "../types";
+import AdminSupplementaryFields from "./admin-supplementary-fields";
 
 type CategoryOption = { publicId: string; name: string; slug: string; isActive: boolean };
 
@@ -95,6 +97,10 @@ export default function AdminProductForm({
   const [tint, setTint] = useState(product?.tint ?? "#e5d6bb");
   const [seoTitle, setSeoTitle] = useState(product?.seoTitle ?? "");
   const [seoDescription, setSeoDescription] = useState(product?.seoDescription ?? "");
+  const [ingredients, setIngredients] = useState<string[]>(product?.ingredients ?? []);
+  const [howToUse, setHowToUse] = useState<string[]>(product?.howToUse ?? []);
+  const [additionalInfo, setAdditionalInfo] = useState(product?.additionalInfo ?? "");
+  const [faqs, setFaqs] = useState<ProductFaqItem[]>(product?.faqs ?? []);
 
   const [selectedCategoryIds, setSelectedCategoryIds] = useState<string[]>(
     product?.categories.map((c) => c.publicId) ?? [],
@@ -226,6 +232,12 @@ export default function AdminProductForm({
       tint: tint.trim(),
       seoTitle: seoTitle.trim() || null,
       seoDescription: seoDescription.trim() || null,
+      ingredients: ingredients.map((i) => i.trim()).filter(Boolean),
+      howToUse: howToUse.map((s) => s.trim()).filter(Boolean),
+      additionalInfo: additionalInfo.trim() || null,
+      faqs: faqs
+        .map((f) => ({ ...f, question: f.question.trim(), answer: f.answer.trim() }))
+        .filter((f) => f.question.length > 0 || f.answer.length > 0),
       categoryIds: selectedCategoryIds,
       primaryCategoryId: primaryCategoryId || null,
       variants: parsedVariants,
@@ -673,6 +685,18 @@ export default function AdminProductForm({
           />
         </div>
       </section>
+
+      <AdminSupplementaryFields
+        ingredients={ingredients}
+        onChangeIngredients={setIngredients}
+        howToUse={howToUse}
+        onChangeHowToUse={setHowToUse}
+        additionalInfo={additionalInfo}
+        onChangeAdditionalInfo={setAdditionalInfo}
+        faqs={faqs}
+        onChangeFaqs={setFaqs}
+        disabled={!canWrite || saving}
+      />
 
       {/* Actions */}
       <div className="flex flex-col-reverse gap-3 sm:flex-row sm:items-center sm:justify-between">

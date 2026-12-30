@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 const mockGetServerEnv = vi.fn();
 const mockReleaseExpiredReservations = vi.fn();
 const mockProcessMediaDeletionQueue = vi.fn();
+const mockCleanupExpiredRateLimits = vi.fn();
 
 vi.mock("@/lib/env", () => ({
   getServerEnv: () => mockGetServerEnv(),
@@ -16,6 +17,10 @@ vi.mock("@/features/media/service", () => ({
   processMediaDeletionQueue: (...args: unknown[]) => mockProcessMediaDeletionQueue(...args),
 }));
 
+vi.mock("@/lib/auth/rate-limit", () => ({
+  cleanupExpiredRateLimits: (...args: unknown[]) => mockCleanupExpiredRateLimits(...args),
+}));
+
 import { GET as releaseGet, POST as releasePost } from "./release-reservations/route";
 import { GET as mediaGet, POST as mediaPost } from "./process-media-deletions/route";
 
@@ -23,6 +28,7 @@ describe("cron job routes (/api/jobs/*)", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     mockGetServerEnv.mockReturnValue({ CRON_SECRET: "test-cron-secret-value" });
+    mockCleanupExpiredRateLimits.mockResolvedValue({ deletedCount: 0, hasMore: false });
   });
 
   describe("authentication & authorization", () => {
@@ -90,7 +96,12 @@ describe("cron job routes (/api/jobs/*)", () => {
         }),
       );
       expect(getRes.status).toBe(200);
-      expect(await getRes.json()).toEqual({ ok: true, ordersCancelled: 2, reservationsReleased: 3 });
+      expect(await getRes.json()).toEqual({
+        ok: true,
+        ordersCancelled: 2,
+        reservationsReleased: 3,
+        rateLimitsDeleted: 0,
+      });
 
       // Idempotent second run
       const postRes = await releasePost(
@@ -100,7 +111,12 @@ describe("cron job routes (/api/jobs/*)", () => {
         }),
       );
       expect(postRes.status).toBe(200);
-      expect(await postRes.json()).toEqual({ ok: true, ordersCancelled: 0, reservationsReleased: 0 });
+      expect(await postRes.json()).toEqual({
+        ok: true,
+        ordersCancelled: 0,
+        reservationsReleased: 0,
+        rateLimitsDeleted: 0,
+      });
     });
 
     it("supports both GET (Vercel Cron) and POST (manual) for process-media-deletions", async () => {
@@ -154,7 +170,12 @@ describe("cron job routes (/api/jobs/*)", () => {
       resolveFirst({ ordersCancelled: 1, reservationsReleased: 2 });
       const res1 = await req1;
       expect(res1.status).toBe(200);
-      expect(await res1.json()).toEqual({ ok: true, ordersCancelled: 1, reservationsReleased: 2 });
+      expect(await res1.json()).toEqual({
+        ok: true,
+        ordersCancelled: 1,
+        reservationsReleased: 2,
+        rateLimitsDeleted: 0,
+      });
 
       // Subsequent run after completion executes normally
       mockReleaseExpiredReservations.mockResolvedValueOnce({ ordersCancelled: 0, reservationsReleased: 0 });
@@ -165,7 +186,39 @@ describe("cron job routes (/api/jobs/*)", () => {
         }),
       );
       expect(res3.status).toBe(200);
-      expect(await res3.json()).toEqual({ ok: true, ordersCancelled: 0, reservationsReleased: 0 });
+      expect(await res3.json()).toEqual({
+        ok: true,
+        ordersCancelled: 0,
+        reservationsReleased: 0,
+        rateLimitsDeleted: 0,
+      });
+    });
+
+    it("does not fail release-reservations if expired rate-limit cleanup throws", async () => {
+      const warnSpy = vi.spyOn(console, "warn").mockImplementation(() => undefined);
+      mockReleaseExpiredReservations.mockResolvedValueOnce({ ordersCancelled: 1, reservationsReleased: 1 });
+      mockCleanupExpiredRateLimits.mockRejectedValueOnce(new Error("rate_limits lock timeout for bucket secret_key"));
+
+      const res = await releaseGet(
+        new Request("https://fazcco.com/api/jobs/release-reservations", {
+          method: "GET",
+          headers: { authorization: "Bearer test-cron-secret-value" },
+        }),
+      );
+
+      expect(res.status).toBe(200);
+      expect(await res.json()).toEqual({
+        ok: true,
+        ordersCancelled: 1,
+        reservationsReleased: 1,
+        rateLimitsDeleted: 0,
+      });
+      expect(warnSpy).toHaveBeenCalledWith(
+        "[cron:release-reservations] Expired rate-limit cleanup failed",
+        { errorName: "Error" },
+      );
+      expect(JSON.stringify(warnSpy.mock.calls)).not.toContain("secret_key");
+      warnSpy.mockRestore();
     });
   });
 

@@ -4,8 +4,9 @@ import { frameClass } from "@/components/layout/page-frame";
 import { BrandWordmark } from "@/components/ui/brand-logo";
 import Butterfly from "@/components/ui/butterfly";
 import Icon from "@/components/ui/icon";
-import { siteConfig } from "@/config/site";
 import ContactForm from "@/features/contact/contact-form";
+import { getStoreProfile } from "@/features/settings/service";
+import { buildGoogleMapsEmbedUrl, formatPhoneHref, formatWhatsappHref } from "@/features/settings/store-profile";
 import { isContactEmailConfigured } from "@/lib/env";
 
 export const metadata: Metadata = {
@@ -16,15 +17,11 @@ export const metadata: Metadata = {
 
 export const dynamic = "force-dynamic";
 
-function formatWhatsappHref(raw: string): string | null {
-  const digits = raw.replace(/\D/g, "");
-  return digits.length >= 10 ? `https://wa.me/${digits}` : null;
-}
-
-export default function ContactPage() {
-  const { email, phone, whatsapp, address } = siteConfig.contact;
+export default async function ContactPage() {
+  const profile = await getStoreProfile();
   const emailConfigured = isContactEmailConfigured();
-  const whatsappHref = whatsapp ? formatWhatsappHref(whatsapp) : null;
+  const whatsappHref = profile.whatsapp ? formatWhatsappHref(profile.whatsapp) : null;
+  const mapEmbedUrl = buildGoogleMapsEmbedUrl(profile.businessAddress);
 
   return (
     <div className={`${frameClass} py-12 sm:py-20`}>
@@ -46,50 +43,61 @@ export default function ContactPage() {
           <section className="border border-ink/20 bg-white/45 p-5 sm:p-7">
             <h2 className="font-display text-2xl">Direct contact</h2>
             <p className="mt-2 text-sm leading-6 text-ink/75">
-              Only verified store contact details published in configuration are shown here.
+              Reach our customer care team directly for order assistance, skincare guidance, or store inquiries.
             </p>
             <dl className="mt-6 space-y-5 border-t border-ink/15 pt-5 text-sm">
               <div>
                 <dt className="text-xs font-semibold uppercase tracking-[.16em] text-olive">Email</dt>
                 <dd className="mt-1">
-                  {email ? (
-                    <a href={`mailto:${email}`} className="font-semibold underline hover:text-olive">
-                      {email}
-                    </a>
-                  ) : (
-                    <span className="text-ink/70">Pending store email configuration</span>
-                  )}
+                  <a href={`mailto:${profile.supportEmail}`} className="inline-flex min-h-11 items-center font-semibold underline hover:text-olive">
+                    {profile.supportEmail}
+                  </a>
                 </dd>
               </div>
 
               <div>
-                <dt className="text-xs font-semibold uppercase tracking-[.16em] text-olive">Phone</dt>
+                <dt className="text-xs font-semibold uppercase tracking-[.16em] text-olive">Customer care</dt>
                 <dd className="mt-1">
-                  {phone ? (
-                    <a href={`tel:${phone.replace(/\s+/g, "")}`} className="font-semibold underline hover:text-olive">
-                      {phone}
-                    </a>
-                  ) : (
-                    <span className="text-ink/70">Pending store phone configuration</span>
-                  )}
+                  <a href={formatPhoneHref(profile.supportPhone)} className="inline-flex min-h-11 items-center font-semibold underline hover:text-olive">
+                    {profile.supportPhone}
+                  </a>
                 </dd>
               </div>
 
-              {whatsapp && whatsappHref && (
+              {profile.whatsapp && whatsappHref && (
                 <div>
                   <dt className="text-xs font-semibold uppercase tracking-[.16em] text-olive">WhatsApp</dt>
                   <dd className="mt-1">
-                    <a href={whatsappHref} target="_blank" rel="noopener noreferrer" className="font-semibold underline hover:text-olive">
-                      {whatsapp}
+                    <a href={whatsappHref} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-11 items-center font-semibold underline hover:text-olive">
+                      {profile.whatsapp}
                     </a>
                   </dd>
+                </div>
+              )}
+
+              {profile.supportHours && (
+                <div>
+                  <dt className="text-xs font-semibold uppercase tracking-[.16em] text-olive">Support hours</dt>
+                  <dd className="mt-1 leading-6">{profile.supportHours}</dd>
                 </div>
               )}
 
               <div>
                 <dt className="text-xs font-semibold uppercase tracking-[.16em] text-olive">Business address</dt>
                 <dd className="mt-1 leading-6">
-                  {address ? <span>{address}</span> : <span className="text-ink/70">Pending business address configuration</span>}
+                  <span>{profile.businessAddress}</span>
+                </dd>
+                <dd className="mt-2">
+                  <a
+                    href={profile.googleMapsUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    aria-label="View FAZCCO location on Google Maps (opens in a new tab)"
+                    className="inline-flex min-h-11 items-center gap-1.5 font-semibold underline hover:text-olive"
+                  >
+                    <span>View on Google Maps</span>
+                    <Icon name="arrow" className="size-4" />
+                  </a>
                 </dd>
               </div>
             </dl>
@@ -142,6 +150,41 @@ export default function ContactPage() {
           </div>
         </section>
       </div>
+
+      <section aria-labelledby="find-us-heading" className="mt-14 border-t border-ink/15 pt-12 sm:mt-16 sm:pt-14">
+        <div className="flex flex-col gap-5 sm:flex-row sm:items-end sm:justify-between">
+          <div>
+            <p className="text-xs font-semibold uppercase tracking-[.2em] text-olive">Location</p>
+            <h2 id="find-us-heading" className="mt-2 font-display text-3xl tracking-[-.02em] sm:text-4xl">
+              Find Us
+            </h2>
+            <p className="mt-2 max-w-2xl text-sm leading-6 text-ink/80">
+              {profile.businessAddress}
+            </p>
+          </div>
+          <a
+            href={profile.googleMapsUrl}
+            target="_blank"
+            rel="noopener noreferrer"
+            aria-label={`Get directions to ${profile.businessName} on Google Maps (opens in a new tab)`}
+            className="inline-flex min-h-12 shrink-0 items-center justify-center gap-2.5 rounded-full bg-olive px-6 py-3 text-sm font-semibold text-white transition-colors hover:bg-ink"
+          >
+            <span>Get Directions</span>
+            <Icon name="arrow" className="size-4" />
+          </a>
+        </div>
+
+        <div className="mt-6 overflow-hidden rounded-[clamp(13px,2vw,24px)] border border-ink/20 bg-linen/60">
+          <iframe
+            src={mapEmbedUrl}
+            title={`Map showing ${profile.businessName} at ${profile.businessAddress}`}
+            loading="lazy"
+            referrerPolicy="no-referrer-when-downgrade"
+            className="block h-[300px] w-full border-0 sm:h-[360px] lg:h-[400px]"
+            allowFullScreen
+          />
+        </div>
+      </section>
     </div>
   );
 }

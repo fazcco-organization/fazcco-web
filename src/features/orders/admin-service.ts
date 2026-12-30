@@ -630,7 +630,7 @@ export async function updateAdminOrderTracking(
 
     await withTransaction(async (tx) => {
       const now = new Date();
-      const orderRows = await tx
+      const orderQuery = tx
         .select({
           id: orders.id,
           publicId: orders.publicId,
@@ -639,6 +639,7 @@ export async function updateAdminOrderTracking(
         .from(orders)
         .where(eq(orders.orderNumber, normalized))
         .limit(1);
+      const orderRows = await (typeof orderQuery.for === "function" ? orderQuery.for("update") : orderQuery);
 
       const order = orderRows[0];
       if (!order) {
@@ -707,7 +708,7 @@ export async function transitionAdminOrderStatus(
     await withTransaction(async (tx) => {
       const now = new Date();
 
-      const orderRows = await tx
+      const orderQuery = tx
         .select({
           id: orders.id,
           publicId: orders.publicId,
@@ -720,6 +721,7 @@ export async function transitionAdminOrderStatus(
         .from(orders)
         .where(eq(orders.orderNumber, normalized))
         .limit(1);
+      const orderRows = await (typeof orderQuery.for === "function" ? orderQuery.for("update") : orderQuery);
 
       const order = orderRows[0];
       if (!order) {
@@ -766,6 +768,18 @@ export async function transitionAdminOrderStatus(
           );
           await releaseCouponUsageInTx(tx, order.id);
         }
+      } else if (
+        ["confirmed", "processing", "packed"].includes(order.status) &&
+        input.toStatus === "cancelled" &&
+        order.paymentStatus === "paid"
+      ) {
+        await restockCommittedOrderReservationsInTx(
+          tx,
+          order.id,
+          trimmedNote ?? "Paid order cancelled by admin prior to shipment; committed stock restored",
+          actor.adminId,
+        );
+        await releaseCouponUsageInTx(tx, order.id, { allowPaid: true });
       }
 
       const updateWhere =
@@ -1043,7 +1057,7 @@ export async function initiateAdminOrderRefund(
         );
       }
 
-      if (!["payment_review", "confirmed", "processing", "cancelled"].includes(order.status)) {
+      if (!["payment_review", "confirmed", "processing", "delivered", "cancelled"].includes(order.status)) {
         throw new ConflictError(`Order cannot be refunded from status "${order.status}".`);
       }
 

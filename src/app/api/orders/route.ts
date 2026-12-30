@@ -3,7 +3,8 @@ import { getAuthoritativeCart } from "@/features/cart/service";
 import { createPendingOrder, listCustomerOrders } from "@/features/orders/service";
 import { assertSameOrigin } from "@/lib/auth/csrf";
 import { requireCustomer } from "@/lib/auth/customer-auth";
-import { handleApiError, parseJsonBody, resolveCartOwner } from "@/lib/http";
+import { enforceRateLimit } from "@/lib/auth/rate-limit";
+import { getRequestMeta, handleApiError, parseJsonBody, resolveCartOwner } from "@/lib/http";
 import { createOrderSchema } from "@/lib/validation/schemas";
 
 /** Authenticated customer's own order history. */
@@ -27,6 +28,14 @@ export async function POST(req: Request) {
     assertSameOrigin(req);
     const body = await parseJsonBody(req, createOrderSchema);
     const { owner, userId } = await resolveCartOwner({ createGuestIfMissing: false });
+    const meta = getRequestMeta(req);
+
+    await enforceRateLimit({
+      scope: "order_create",
+      identifier: userId ? `u:${userId}` : `ip:${meta.ip ?? "anon"}`,
+      maxRequests: 15,
+      windowMs: 10 * 60_000,
+    });
 
     let items = body.items;
     let couponCode = body.couponCode;

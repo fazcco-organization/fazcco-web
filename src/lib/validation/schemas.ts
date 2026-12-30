@@ -1,6 +1,12 @@
 import { z } from "zod";
 import { isDistrictInState } from "@/config/india-districts";
 import { INDIA_STATES } from "@/config/india-states";
+import {
+  productAdditionalInfoSchema,
+  productFaqsSchema,
+  productHowToUseSchema,
+  productIngredientsSchema,
+} from "@/features/products/supplementary";
 import { ORDER_STATUS_VALUES, PAYMENT_STATUS_VALUES } from "@/lib/db/schema/commerce";
 import { MAX_LINE_QUANTITY } from "@/config/site";
 
@@ -324,6 +330,10 @@ export const createProductSchema = z
     tint: z.string().trim().regex(/^#[0-9a-fA-F]{6}$/, "Tint must be a 6-digit hex colour.").default("#e5d6bb"),
     seoTitle: z.string().trim().max(160).nullable().optional().transform((v) => (v === "" ? null : v)),
     seoDescription: z.string().trim().max(320).nullable().optional().transform((v) => (v === "" ? null : v)),
+    ingredients: productIngredientsSchema.nullable().optional(),
+    howToUse: productHowToUseSchema.nullable().optional(),
+    additionalInfo: productAdditionalInfoSchema,
+    faqs: productFaqsSchema.nullable().optional(),
     categoryIds: z.array(z.string().trim().min(1).max(64)).max(20).default([]),
     primaryCategoryId: z.string().trim().min(1).max(64).nullable().optional(),
     variants: z.array(adminVariantInputSchema).min(1, "At least one variant is required.").max(25),
@@ -371,6 +381,10 @@ export const updateProductSchema = z
     tint: z.string().trim().regex(/^#[0-9a-fA-F]{6}$/, "Tint must be a 6-digit hex colour.").optional(),
     seoTitle: z.string().trim().max(160).nullable().optional().transform((v) => (v === "" ? null : v)),
     seoDescription: z.string().trim().max(320).nullable().optional().transform((v) => (v === "" ? null : v)),
+    ingredients: productIngredientsSchema.nullable().optional(),
+    howToUse: productHowToUseSchema.nullable().optional(),
+    additionalInfo: productAdditionalInfoSchema,
+    faqs: productFaqsSchema.nullable().optional(),
     categoryIds: z.array(z.string().trim().min(1).max(64)).max(20).optional(),
     primaryCategoryId: z.string().trim().min(1).max(64).nullable().optional(),
     variants: z.array(adminVariantInputSchema).min(1, "At least one variant is required.").max(25).optional(),

@@ -1,6 +1,7 @@
 import "server-only";
 import { and, asc, desc, eq, inArray, like, or, sql, type SQL } from "drizzle-orm";
 import { recordAdminAuditLog } from "@/features/admin/audit";
+import { invalidateSitemapCache } from "@/features/seo/sitemap-service";
 import { classifyDbError, getDb, isDuplicateKeyError, withTransaction, type DbExecutor, type FazccoDb } from "@/lib/db";
 import {
   categories,
@@ -17,6 +18,12 @@ import {
 import { ConflictError, DatabaseUnavailableError, NotFoundError, ValidationError } from "@/lib/errors";
 import { ulid } from "@/lib/ulid";
 import { slugifyCategory } from "@/lib/validation/schemas";
+import {
+  parseProductFaqsJson,
+  parseProductHowToUseJson,
+  parseProductIngredientsJson,
+  type ProductFaqItem,
+} from "./supplementary";
 import type { PackStyle } from "./types";
 
 export type ProductStatus = "draft" | "active" | "archived";
@@ -80,6 +87,10 @@ export type AdminProductDetailDto = {
   tint: string;
   seoTitle: string | null;
   seoDescription: string | null;
+  ingredients: string[];
+  howToUse: string[];
+  additionalInfo: string | null;
+  faqs: ProductFaqItem[];
   categories: AdminProductCategoryRef[];
   variants: AdminProductVariantDto[];
   images: AdminProductImageDto[];
@@ -128,6 +139,10 @@ export type CreateProductInput = {
   tint?: string;
   seoTitle?: string | null;
   seoDescription?: string | null;
+  ingredients?: string[] | null;
+  howToUse?: string[] | null;
+  additionalInfo?: string | null;
+  faqs?: ProductFaqItem[] | null;
   categoryIds?: string[];
   primaryCategoryId?: string | null;
   variants: VariantInput[];
@@ -145,6 +160,10 @@ export type UpdateProductInput = {
   tint?: string;
   seoTitle?: string | null;
   seoDescription?: string | null;
+  ingredients?: string[] | null;
+  howToUse?: string[] | null;
+  additionalInfo?: string | null;
+  faqs?: ProductFaqItem[] | null;
   categoryIds?: string[];
   primaryCategoryId?: string | null;
   variants?: VariantInput[];
@@ -472,6 +491,10 @@ export async function getAdminProductDetail(
       tint: p.tint,
       seoTitle: p.seoTitle,
       seoDescription: p.seoDescription,
+      ingredients: parseProductIngredientsJson(p.ingredientsJson),
+      howToUse: parseProductHowToUseJson(p.howToUseJson),
+      additionalInfo: p.additionalInfo ?? null,
+      faqs: parseProductFaqsJson(p.faqsJson),
       categories: catRows,
       variants: variantRows.map((v) => {
         const onHand = v.onHand ?? 0;
@@ -539,6 +562,19 @@ export async function createAdminProduct(
           tint: input.tint ?? "#e5d6bb",
           seoTitle: input.seoTitle ?? null,
           seoDescription: input.seoDescription ?? null,
+          ingredientsJson:
+            input.ingredients && input.ingredients.length > 0
+              ? JSON.stringify(input.ingredients)
+              : null,
+          howToUseJson:
+            input.howToUse && input.howToUse.length > 0
+              ? JSON.stringify(input.howToUse)
+              : null,
+          additionalInfo: input.additionalInfo ?? null,
+          faqsJson:
+            input.faqs && input.faqs.length > 0
+              ? JSON.stringify(input.faqs)
+              : null,
         })
         .$returningId();
 
@@ -613,6 +649,7 @@ export async function createAdminProduct(
     db,
   );
 
+  invalidateSitemapCache();
   return getAdminProductDetail(productPublicId, db);
 }
 
@@ -672,6 +709,27 @@ export async function updateAdminProduct(
       if (input.tint !== undefined) productUpdates.tint = input.tint;
       if (input.seoTitle !== undefined) productUpdates.seoTitle = input.seoTitle;
       if (input.seoDescription !== undefined) productUpdates.seoDescription = input.seoDescription;
+      if (input.ingredients !== undefined) {
+        productUpdates.ingredientsJson =
+          input.ingredients && input.ingredients.length > 0
+            ? JSON.stringify(input.ingredients)
+            : null;
+      }
+      if (input.howToUse !== undefined) {
+        productUpdates.howToUseJson =
+          input.howToUse && input.howToUse.length > 0
+            ? JSON.stringify(input.howToUse)
+            : null;
+      }
+      if (input.additionalInfo !== undefined) {
+        productUpdates.additionalInfo = input.additionalInfo ?? null;
+      }
+      if (input.faqs !== undefined) {
+        productUpdates.faqsJson =
+          input.faqs && input.faqs.length > 0
+            ? JSON.stringify(input.faqs)
+            : null;
+      }
 
       if (Object.keys(productUpdates).length > 0) {
         await tx.update(products).set(productUpdates).where(eq(products.id, existing.id));
@@ -793,6 +851,7 @@ export async function updateAdminProduct(
     db,
   );
 
+  invalidateSitemapCache();
   return getAdminProductDetail(publicId, db);
 }
 
@@ -843,6 +902,7 @@ export async function deleteAdminProduct(
       db,
     );
 
+    invalidateSitemapCache();
     return { deletedPublicId: publicId };
   } catch (err) {
     if (classifyDbError(err) === "unavailable") {

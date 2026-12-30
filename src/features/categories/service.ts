@@ -1,6 +1,7 @@
 import "server-only";
 import { and, asc, eq, inArray, like, or, sql, type SQL } from "drizzle-orm";
 import { recordAdminAuditLog } from "@/features/admin/audit";
+import { invalidateSitemapCache } from "@/features/seo/sitemap-service";
 import { classifyDbError, getDb, isDuplicateKeyError, withTransaction, type DbExecutor, type FazccoDb } from "@/lib/db";
 import { categories, mediaAssets, productCategories } from "@/lib/db/schema";
 import { ConflictError, DatabaseUnavailableError, NotFoundError, ValidationError } from "@/lib/errors";
@@ -274,6 +275,7 @@ export async function createCategory(
     throw err;
   }
 
+  invalidateSitemapCache();
   return getCategoryDtoByPublicId(publicId, db);
 }
 
@@ -356,6 +358,7 @@ export async function updateCategory(
     throw err;
   }
 
+  invalidateSitemapCache();
   return getCategoryDtoByPublicId(publicId, db);
 }
 
@@ -409,6 +412,7 @@ export async function deleteCategory(
       db,
     );
 
+    invalidateSitemapCache();
     return { deletedPublicId: publicId };
   } catch (err) {
     if (classifyDbError(err) === "unavailable") {

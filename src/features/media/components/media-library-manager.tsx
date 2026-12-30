@@ -355,6 +355,7 @@ export default function MediaLibraryManager({
                 <dt className="text-ink/60">Usage</dt>
                 <dd className="font-medium">
                   {selected.productUsageCount} product(s), {selected.categoryUsageCount} category(ies)
+                  {(selected.cmsUsageCount ?? 0) > 0 ? `, ${selected.cmsUsageCount} CMS/site reference(s)` : ""}
                 </dd>
               </div>
             </dl>
@@ -387,7 +388,11 @@ export default function MediaLibraryManager({
 
                   {selected.isInUse ? (
                     <span className="text-xs font-medium text-ink/70">
-                      Deletion blocked while referenced by products or categories.
+                      Deletion blocked while referenced by:{" "}
+                      {selected.referenceCategories?.length
+                        ? selected.referenceCategories.join(", ")
+                        : "products or categories"}
+                      .
                     </span>
                   ) : (
                     <Button

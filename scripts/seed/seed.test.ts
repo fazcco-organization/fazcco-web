@@ -22,17 +22,27 @@ describe("Phase 2.5 system & category seed definitions", () => {
     expect(superRole?.permissions).toHaveLength(ADMIN_PERMISSIONS.length);
   });
 
-  it("includes only confirmed brand details in initial site_settings (no invented contact/GSTIN/tax policy)", () => {
+  it("includes confirmed official FAZCCO details in initial site_settings with optional fields null", () => {
     expect(INITIAL_SITE_SETTINGS).toHaveLength(1);
     const storeProfile = INITIAL_SITE_SETTINGS[0];
     expect(storeProfile.key).toBe("store_profile");
     expect(storeProfile.value).toEqual({
-      name: "FAZCCO",
-      currency: "INR",
-      supportEmail: null,
-      supportPhone: null,
-      businessAddress: null,
+      businessName: "FAZCCO",
+      tagline: "The Art of Everyday Skincare",
+      websiteUrl: "https://www.fazcco.com",
+      supportEmail: "info@fazcco.com",
+      supportPhone: "+91 9645117229",
+      businessAddress: "Puthanathani Thirunnavaya Road, Chandanakkav, 676301, Kerala, India",
+      googleMapsUrl: "https://maps.app.goo.gl/y3npFe5oULpC1cbE8",
+      whatsapp: null,
+      supportHours: null,
+      socialLinks: {
+        instagram: null,
+        facebook: null,
+        youtube: null,
+      },
       gstin: null,
+      currency: "INR",
     });
   });
 

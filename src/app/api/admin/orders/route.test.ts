@@ -20,6 +20,10 @@ vi.mock("@/lib/db", () => ({
   classifyDbError: () => "error",
 }));
 
+vi.mock("@/lib/auth/rate-limit", () => ({
+  enforceRateLimit: vi.fn().mockResolvedValue(undefined),
+}));
+
 import { GET as listGet } from "./route";
 import { GET as detailGet } from "./[orderNumber]/route";
 import { PATCH as statusPatch } from "./[orderNumber]/status/route";

@@ -13,6 +13,7 @@ export type RazorpayOrderResponse = {
   currency: string;
   receipt: string | null;
   status: string;
+  created_at?: number;
 };
 
 export type RazorpayPaymentResponse = {
@@ -50,6 +51,13 @@ export class RazorpayRefundRejectedError extends AppError {
   }
 }
 
+export class RazorpayOrderRejectedError extends AppError {
+  constructor(message = "Razorpay rejected the order creation request.") {
+    super("CONFLICT", message, 409);
+    this.name = "RazorpayOrderRejectedError";
+  }
+}
+
 function getRazorpayCredentials(): { keyId: string; keySecret: string } {
   const env = getServerEnv();
   if (!env.RAZORPAY_KEY_ID || !env.RAZORPAY_KEY_SECRET) {
@@ -71,33 +79,85 @@ export async function createRazorpayOrder(input: {
 }): Promise<RazorpayOrderResponse> {
   const { keyId, keySecret } = getRazorpayCredentials();
 
-  const res = await fetch("https://api.razorpay.com/v1/orders", {
-    method: "POST",
-    headers: {
-      "Content-Type": "application/json",
-      Authorization: authHeader(keyId, keySecret),
-    },
-    signal: AbortSignal.timeout(15_000),
-    body: JSON.stringify({
-      amount: input.amountPaise,
-      currency: input.currency,
-      receipt: input.receipt,
-      payment_capture: 1,
-      notes: input.notes ?? {},
-    }),
-  });
+  let res: Response;
+  try {
+    res = await fetch("https://api.razorpay.com/v1/orders", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        Authorization: authHeader(keyId, keySecret),
+      },
+      signal: AbortSignal.timeout(15_000),
+      body: JSON.stringify({
+        amount: input.amountPaise,
+        currency: input.currency,
+        receipt: input.receipt,
+        payment_capture: 1,
+        notes: input.notes ?? {},
+      }),
+    });
+  } catch {
+    throw new RazorpayUncertainError("Razorpay order creation timed out or failed due to a network error.");
+  }
 
   if (!res.ok) {
-    const text = await res.text().catch(() => "");
-    throw new AppError(
-      "INTERNAL_ERROR",
-      `Failed to create Razorpay order (${res.status}).`,
-      502,
-      text ? { upstream: [text.slice(0, 300)] } : undefined,
-    );
+    if (res.status >= 500 || res.status === 408 || res.status === 429) {
+      throw new RazorpayUncertainError(`Razorpay order creation returned HTTP ${res.status}.`);
+    }
+    throw new RazorpayOrderRejectedError(`Failed to create Razorpay order (${res.status}).`);
   }
 
   return (await res.json()) as RazorpayOrderResponse;
+}
+
+/**
+ * Fetches Razorpay orders matching a receipt (application orderNumber) for safe timeout recovery.
+ * Requests `count=100` per page and paginates (bounded) if more than 100 items exist.
+ */
+export async function fetchRazorpayOrdersByReceipt(receipt: string): Promise<RazorpayOrderResponse[]> {
+  const { keyId, keySecret } = getRazorpayCredentials();
+  const pageSize = 100;
+  const maxPages = 5;
+  const collected: RazorpayOrderResponse[] = [];
+
+  for (let page = 0; page < maxPages; page++) {
+    const skip = page * pageSize;
+    let res: Response;
+    try {
+      res = await fetch(
+        `https://api.razorpay.com/v1/orders?receipt=${encodeURIComponent(receipt)}&count=${pageSize}&skip=${skip}`,
+        {
+          method: "GET",
+          headers: {
+            Authorization: authHeader(keyId, keySecret),
+          },
+          signal: AbortSignal.timeout(15_000),
+        },
+      );
+    } catch {
+      throw new RazorpayUncertainError("Failed to query Razorpay orders by receipt due to a network/timeout error.");
+    }
+
+    if (!res.ok) {
+      if (res.status >= 500 || res.status === 408 || res.status === 429) {
+        throw new RazorpayUncertainError(`Razorpay order lookup returned HTTP ${res.status}.`);
+      }
+      throw new AppError("INTERNAL_ERROR", `Failed to lookup Razorpay orders (${res.status}).`, 502);
+    }
+
+    const data = (await res.json()) as { items?: unknown; count?: number };
+    const items = Array.isArray(data?.items) ? (data.items as RazorpayOrderResponse[]) : [];
+    collected.push(...items);
+
+    if (items.length < pageSize) {
+      break;
+    }
+    if (typeof data?.count === "number" && collected.length >= data.count) {
+      break;
+    }
+  }
+
+  return collected;
 }
 
 /** Fetches authoritative payment details from Razorpay API. */

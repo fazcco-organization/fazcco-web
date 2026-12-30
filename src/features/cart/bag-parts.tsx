@@ -40,8 +40,11 @@ export function EmptyBag() {
     <div className="py-14 text-center">
       <Icon name="bag" className="mx-auto mb-4 size-9" />
       <h2 className="font-display text-2xl">Your bag is empty</h2>
-      <p className="mt-2 text-sm">Add a few essentials to begin your routine.</p>
-      <LinkButton href="/products" className="mt-6">Explore skincare <Icon name="arrow" /></LinkButton>
+      <p className="mt-2 text-sm text-ink/75">Add a few essentials to begin your routine.</p>
+      <div className="mt-6 flex flex-wrap justify-center gap-3">
+        <LinkButton href="/products">Explore skincare <Icon name="arrow" /></LinkButton>
+        <LinkButton href="/search" variant="outline">Search products</LinkButton>
+      </div>
     </div>
   );
 }
