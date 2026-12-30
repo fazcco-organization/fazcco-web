@@ -43,6 +43,18 @@ const POPULATED_LIST: AdminOrderListResult = {
       reservationExpiresAt: NOW,
       createdAt: NOW,
       updatedAt: NOW,
+      lineCount: 2,
+      totalQuantity: 3,
+      allowedNextStatuses: ["confirmed", "cancelled"],
+      previewItem: {
+        productSlug: "tulsi-wash",
+        productName: "Tulsi Face Wash",
+        variantLabel: "100 ml",
+        quantity: 2,
+        packStyle: "pump",
+        tint: "#e5d6bb",
+        image: null,
+      },
     },
     {
       publicId: "01ORD2",
@@ -219,23 +231,45 @@ describe("AdminOrdersManager UI", () => {
     expect(errorHtml).toContain("Retry");
   });
 
-  it("renders desktop table, mobile cards, guest/registered badges, returnTo links, and pagination", () => {
+  it("renders desktop table, mobile cards, thumbnails, eye icons, checkboxes, inline status dropdown, and pagination", () => {
     const html = renderToStaticMarkup(
       React.createElement(AdminOrdersManager, {
         initialData: POPULATED_LIST,
         initialFilters: { ...DEFAULT_ORDER_LIST_FILTERS, status: "confirmed", page: 2 },
+        canWrite: true,
       }),
     );
 
     expect(html).toContain("<table");
     expect(html).toContain("md:hidden");
     expect(html).toContain("FZC-20261225-000001");
+    expect(html).toContain("Tulsi Face Wash");
+    expect(html).toContain("+1 more");
     expect(html).toContain("Asha Nair");
     expect(html).toContain("registered");
     expect(html).toContain("Meera Rao");
     expect(html).toContain("guest");
     expect(html).toContain("returnTo=status%3Dconfirmed%26page%3D2");
     expect(html).toContain("Page 2 of 3");
+    expect(html).toContain('aria-label="Select all orders on this page"');
+    expect(html).toContain('aria-label="Select order FZC-20261225-000001"');
+    expect(html).toContain('aria-label="View order FZC-20261225-000001"');
+    expect(html).toContain('aria-label="Order status for FZC-20261225-000001"');
+    const inlineSelectMatch = html.match(/<select[^>]*aria-label="Order status for FZC-20261225-000001"[^>]*>.*?<\/select>/);
+    expect(inlineSelectMatch?.[0]).toBeTruthy();
+    expect(inlineSelectMatch?.[0]).toContain('value="confirmed"');
+    expect(inlineSelectMatch?.[0]).toContain('value="cancelled"');
+    expect(inlineSelectMatch?.[0]).not.toContain('value="delivered"');
+  });
+
+  it("renders static status badge instead of inline dropdown when canWrite is false", () => {
+    const html = renderToStaticMarkup(
+      React.createElement(AdminOrdersManager, {
+        initialData: POPULATED_LIST,
+        canWrite: false,
+      }),
+    );
+    expect(html).not.toContain('aria-label="Order status for FZC-20261225-000001"');
   });
 });
 

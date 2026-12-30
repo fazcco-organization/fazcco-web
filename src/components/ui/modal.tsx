@@ -36,7 +36,7 @@ export function Modal({ open, onClose, title, children, maxWidthClass = "max-w-l
       aria-labelledby={titleId}
       onClose={onClose}
       onClick={(e) => e.target === e.currentTarget && onClose()}
-      className={`m-auto w-[calc(100%-2rem)] ${maxWidthClass} max-h-[calc(100dvh-2rem)] overflow-y-auto border border-ink/20 bg-paper p-0 text-ink backdrop:bg-black/55`}
+      className={`m-auto w-[calc(100%-2rem)] ${maxWidthClass} max-h-[calc(100dvh-2rem)] overflow-y-auto border border-ink/20 bg-paper p-0 font-sans text-ink backdrop:bg-black/55`}
     >
       <div className="flex items-center justify-between gap-3 border-b border-ink/15 px-5 py-4 sm:px-6">
         <h2 id={titleId} className={titleClass}>{title}</h2>

@@ -218,7 +218,7 @@ export default function StoreProfileEditor({ initialData }: { initialData: Admin
         <section className="space-y-5 border border-ink/20 bg-paper p-5 sm:p-6">
           <div>
             <p className={adminType.eyebrow}>Brand Identity</p>
-            <h2 className="mt-1 font-display text-2xl">Store &amp; Website Details</h2>
+            <h2 className={`mt-1 ${adminType.sectionHeading}`}>Store &amp; Website Details</h2>
           </div>
 
           <div className="grid gap-4 sm:grid-cols-2">
@@ -265,7 +265,7 @@ export default function StoreProfileEditor({ initialData }: { initialData: Admin
         <section className="space-y-5 border border-ink/20 bg-paper p-5 sm:p-6">
           <div>
             <p className={adminType.eyebrow}>Customer Care &amp; Location</p>
-            <h2 className="mt-1 font-display text-2xl">Contact &amp; Address</h2>
+            <h2 className={`mt-1 ${adminType.sectionHeading}`}>Contact &amp; Address</h2>
           </div>
 
           <div className="grid gap-4 sm:grid-cols-2">
@@ -337,7 +337,7 @@ export default function StoreProfileEditor({ initialData }: { initialData: Admin
         <section className="space-y-5 border border-ink/20 bg-paper p-5 sm:p-6">
           <div>
             <p className={adminType.eyebrow}>Social Channels</p>
-            <h2 className="mt-1 font-display text-2xl">Social Links</h2>
+            <h2 className={`mt-1 ${adminType.sectionHeading}`}>Social Links</h2>
           </div>
 
           <div className="grid gap-4">
@@ -386,7 +386,7 @@ export default function StoreProfileEditor({ initialData }: { initialData: Admin
       <aside className="space-y-6 lg:sticky lg:top-6">
         <section className="border border-ink/20 bg-linen/70 p-5 sm:p-6">
           <p className={adminType.eyebrow}>Live Preview</p>
-          <h2 className="mt-1 font-display text-2xl">Storefront Contact Card</h2>
+          <h2 className={`mt-1 ${adminType.sectionHeading}`}>Storefront Contact Card</h2>
           <p className="mt-1 text-xs leading-5 text-ink/70">
             Preview of how your published details appear on the Contact page, Footer, and Order Emails.
           </p>

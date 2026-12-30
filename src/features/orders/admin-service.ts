@@ -33,6 +33,7 @@ import {
   RazorpayUncertainError,
 } from "@/lib/razorpay";
 import { ulid } from "@/lib/ulid";
+import { loadOrderItemPreviews, type OrderPreviewItemDto } from "./order-preview";
 import { assertOrderStatusTransition, ORDER_STATUS_TRANSITIONS } from "./status-machine";
 
 export type AdminOrderSort = "created_desc" | "created_asc" | "total_desc" | "total_asc";
@@ -66,6 +67,11 @@ export type AdminOrderSummaryDto = {
   reservationExpiresAt: Date | null;
   createdAt: Date;
   updatedAt: Date;
+  previewItem?: OrderPreviewItemDto | null;
+  lineCount?: number;
+  totalQuantity?: number;
+  allowedNextStatuses?: OrderStatus[];
+  hasTracking?: boolean;
 };
 
 export type AdminOrderListResult = {
@@ -273,6 +279,7 @@ export async function listAdminOrders(
         .where(whereClause),
       db
         .select({
+          id: orders.id,
           publicId: orders.publicId,
           orderNumber: orders.orderNumber,
           status: orders.status,
@@ -284,6 +291,8 @@ export async function listAdminOrders(
           taxPaise: orders.taxPaise,
           totalPaise: orders.totalPaise,
           couponCode: orders.couponCodeSnapshot,
+          courierName: orders.courierName,
+          trackingId: orders.trackingId,
           userId: orders.userId,
           guestEmail: orders.guestEmail,
           userEmail: users.email,
@@ -304,26 +313,39 @@ export async function listAdminOrders(
 
     const total = Number(countRows[0]?.count ?? 0);
     const totalPages = Math.max(1, Math.ceil(total / pageSize));
+    const orderIds = rows.map((r) => r.id).filter((id): id is number => typeof id === "number");
+    const previews = await loadOrderItemPreviews(orderIds, db);
 
-    const items: AdminOrderSummaryDto[] = rows.map((row) => ({
-      publicId: row.publicId,
-      orderNumber: row.orderNumber,
-      status: row.status,
-      paymentStatus: row.paymentStatus,
-      currency: row.currency,
-      subtotalPaise: row.subtotalPaise,
-      discountPaise: row.discountPaise,
-      shippingPaise: row.shippingPaise,
-      taxPaise: row.taxPaise,
-      totalPaise: row.totalPaise,
-      couponCode: row.couponCode,
-      customerType: row.userId !== null ? "registered" : "guest",
-      customerName: row.userName ?? row.shippingName ?? "Guest",
-      customerEmail: row.userEmail ?? row.guestEmail,
-      reservationExpiresAt: row.reservationExpiresAt,
-      createdAt: row.createdAt,
-      updatedAt: row.updatedAt,
-    }));
+    const items: AdminOrderSummaryDto[] = rows.map((row) => {
+      const preview = typeof row.id === "number" ? previews.get(row.id) : undefined;
+      return {
+        publicId: row.publicId,
+        orderNumber: row.orderNumber,
+        status: row.status,
+        paymentStatus: row.paymentStatus,
+        currency: row.currency,
+        subtotalPaise: row.subtotalPaise,
+        discountPaise: row.discountPaise,
+        shippingPaise: row.shippingPaise,
+        taxPaise: row.taxPaise,
+        totalPaise: row.totalPaise,
+        couponCode: row.couponCode,
+        customerType: row.userId !== null ? "registered" : "guest",
+        customerName: row.userName ?? row.shippingName ?? "Guest",
+        customerEmail: row.userEmail ?? row.guestEmail,
+        reservationExpiresAt: row.reservationExpiresAt,
+        createdAt: row.createdAt,
+        updatedAt: row.updatedAt,
+        previewItem: preview?.previewItem ?? null,
+        lineCount: preview?.lineCount ?? 0,
+        totalQuantity: preview?.totalQuantity ?? 0,
+        allowedNextStatuses: getAllowedAdminOrderTransitions({
+          status: row.status,
+          paymentStatus: row.paymentStatus,
+        }),
+        hasTracking: Boolean(row.courierName?.trim() && row.trackingId?.trim()),
+      };
+    });
 
     return { items, total, page, pageSize, totalPages };
   } catch (err) {
@@ -1520,6 +1542,173 @@ export async function confirmAdminCodCashCollected(
   } catch (err) {
     if (classifyDbError(err) === "unavailable") {
       throw new DatabaseUnavailableError("Orders are temporarily unavailable.");
+    }
+    throw err;
+  }
+}
+
+export type AdminShippingSlipDto = {
+  orderNumber: string;
+  createdAt: Date;
+  status: OrderStatus;
+  paymentStatus: PaymentStatus;
+  paymentMethod: "cod" | "prepaid";
+  codAmountPaise: number;
+  totalPaise: number;
+  customerNotes: string | null;
+  shippingAddress: {
+    fullName: string;
+    phone: string;
+    line1: string;
+    line2: string | null;
+    city: string;
+    district: string;
+    stateCode: string;
+    stateName: string;
+    pincode: string;
+    country: string;
+  } | null;
+  items: {
+    productName: string;
+    variantLabel: string;
+    quantity: number;
+  }[];
+};
+
+/**
+ * Loads non-sensitive shipping slip data for selected orders using historical
+ * order item and shipping address snapshots (never customer profile addresses).
+ */
+export async function getAdminShippingSlips(
+  orderNumbers: string[],
+  db: FazccoDb = getDb(),
+): Promise<AdminShippingSlipDto[]> {
+  try {
+    const normalizedNumbers = Array.from(
+      new Set(orderNumbers.map((n) => normalizeOrderNumber(n)).filter(Boolean)),
+    ).slice(0, 100);
+
+    if (normalizedNumbers.length === 0) return [];
+
+    const orderRows = await db
+      .select({
+        id: orders.id,
+        orderNumber: orders.orderNumber,
+        createdAt: orders.createdAt,
+        status: orders.status,
+        paymentStatus: orders.paymentStatus,
+        totalPaise: orders.totalPaise,
+        customerNotes: orders.customerNotes,
+      })
+      .from(orders)
+      .where(inArray(orders.orderNumber, normalizedNumbers));
+
+    if (orderRows.length === 0) return [];
+
+    const orderIds = orderRows.map((o) => o.id);
+    const [addrRows, itemRows, paymentRows] = await Promise.all([
+      db
+        .select({
+          orderId: orderAddresses.orderId,
+          fullName: orderAddresses.fullName,
+          phone: orderAddresses.phone,
+          line1: orderAddresses.line1,
+          line2: orderAddresses.line2,
+          city: orderAddresses.city,
+          district: orderAddresses.district,
+          stateCode: orderAddresses.stateCode,
+          stateName: orderAddresses.stateName,
+          pincode: orderAddresses.pincode,
+        })
+        .from(orderAddresses)
+        .where(and(inArray(orderAddresses.orderId, orderIds), eq(orderAddresses.kind, "shipping"))),
+      db
+        .select({
+          orderId: orderItems.orderId,
+          productName: orderItems.productNameSnapshot,
+          variantLabel: orderItems.variantLabelSnapshot,
+          quantity: orderItems.quantity,
+        })
+        .from(orderItems)
+        .where(inArray(orderItems.orderId, orderIds))
+        .orderBy(asc(orderItems.id)),
+      db
+        .select({
+          orderId: payments.orderId,
+          provider: payments.provider,
+        })
+        .from(payments)
+        .where(inArray(payments.orderId, orderIds))
+        .orderBy(desc(payments.createdAt), desc(payments.id)),
+    ]);
+
+    const addrByOrder = new Map<number, (typeof addrRows)[number]>();
+    for (const addr of addrRows) {
+      if (!addrByOrder.has(addr.orderId)) {
+        addrByOrder.set(addr.orderId, addr);
+      }
+    }
+
+    const itemsByOrder = new Map<number, { productName: string; variantLabel: string; quantity: number }[]>();
+    for (const item of itemRows) {
+      const list = itemsByOrder.get(item.orderId) ?? [];
+      list.push({
+        productName: item.productName,
+        variantLabel: item.variantLabel,
+        quantity: item.quantity,
+      });
+      itemsByOrder.set(item.orderId, list);
+    }
+
+    const isCodByOrder = new Map<number, boolean>();
+    for (const pay of paymentRows) {
+      if (!isCodByOrder.has(pay.orderId)) {
+        isCodByOrder.set(pay.orderId, pay.provider === "cod");
+      }
+    }
+
+    const orderByNumber = new Map(orderRows.map((o) => [o.orderNumber, o]));
+    const slips: AdminShippingSlipDto[] = [];
+
+    for (const num of normalizedNumbers) {
+      const row = orderByNumber.get(num);
+      if (!row) continue;
+      const addr = addrByOrder.get(row.id) ?? null;
+      const isCod = isCodByOrder.get(row.id) ?? false;
+      const paymentMethod: "cod" | "prepaid" = isCod ? "cod" : "prepaid";
+      const codAmountPaise = paymentMethod === "cod" && row.paymentStatus !== "paid" ? row.totalPaise : 0;
+
+      slips.push({
+        orderNumber: row.orderNumber,
+        createdAt: row.createdAt,
+        status: row.status,
+        paymentStatus: row.paymentStatus,
+        paymentMethod,
+        codAmountPaise,
+        totalPaise: row.totalPaise,
+        customerNotes: row.customerNotes,
+        shippingAddress: addr
+          ? {
+              fullName: addr.fullName,
+              phone: addr.phone,
+              line1: addr.line1,
+              line2: addr.line2,
+              city: addr.city,
+              district: addr.district,
+              stateCode: addr.stateCode,
+              stateName: addr.stateName,
+              pincode: addr.pincode,
+              country: "India",
+            }
+          : null,
+        items: itemsByOrder.get(row.id) ?? [],
+      });
+    }
+
+    return slips;
+  } catch (err) {
+    if (classifyDbError(err) === "unavailable") {
+      throw new DatabaseUnavailableError("Shipping slips are temporarily unavailable.");
     }
     throw err;
   }

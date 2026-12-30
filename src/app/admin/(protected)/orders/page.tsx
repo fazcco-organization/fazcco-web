@@ -67,6 +67,7 @@ export default async function AdminOrdersPage({ searchParams }: { searchParams: 
           initialData={initialData}
           initialFilters={filters}
           initialValidationError={validationError}
+          canWrite={hasAdminPermission(admin, "orders:write")}
         />
       )}
     </div>

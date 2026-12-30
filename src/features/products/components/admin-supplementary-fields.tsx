@@ -41,7 +41,7 @@ export default function AdminSupplementaryFields({
     <section className="space-y-6 border border-ink/20 bg-paper p-5 sm:p-6">
       <div>
         <p className={adminType.eyebrow}>Supplementary Information</p>
-        <h2 className="mt-1 font-display text-2xl">Ingredients, Usage &amp; FAQs</h2>
+        <h2 className={`mt-1 ${adminType.sectionHeading}`}>Ingredients, Usage &amp; FAQs</h2>
         <p className="mt-1 text-xs text-ink/70">
           All fields below are optional. Empty sections are automatically hidden on the storefront product page.
         </p>
