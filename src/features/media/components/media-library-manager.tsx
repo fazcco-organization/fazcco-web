@@ -237,7 +237,7 @@ export default function MediaLibraryManager({
         </div>
       ) : data.items.length === 0 ? (
         <div className="border border-ink/20 bg-paper">
-          <StatePanel icon="package" title="No media assets found">
+          <StatePanel icon="package" typography="sans" title="No media assets found">
             <p>
               {q.trim() || format !== "all"
                 ? "Try clearing your search or format filter."
@@ -263,7 +263,7 @@ export default function MediaLibraryManager({
                   className="object-cover"
                 />
                 {asset.isInUse && (
-                  <span className="absolute top-2 left-2 bg-ink/85 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wider text-paper">
+                  <span className="absolute top-2 left-2 bg-ink/85 px-2 py-0.5 text-xs font-semibold text-paper">
                     In use
                   </span>
                 )}
@@ -272,7 +272,7 @@ export default function MediaLibraryManager({
                 <p className="truncate text-xs font-medium text-ink">
                   {asset.altText || asset.providerPublicId}
                 </p>
-                <p className="text-[11px] text-ink/65">
+                <p className="text-xs text-ink/70">
                   {(asset.format ?? "img").toUpperCase()} · {asset.width ?? "?"}×{asset.height ?? "?"} · {formatBytes(asset.bytes)}
                 </p>
               </div>
@@ -314,6 +314,7 @@ export default function MediaLibraryManager({
         onClose={() => setSelected(null)}
         title="Media Asset Details"
         maxWidthClass="max-w-2xl"
+        typography="sans"
       >
         {selected && (
           <div className="space-y-5">
@@ -344,7 +345,7 @@ export default function MediaLibraryManager({
               </div>
               <div className="col-span-2 sm:col-span-3">
                 <dt className="text-ink/60">Cloudinary Public ID</dt>
-                <dd className="break-all font-mono text-[11px]">{selected.providerPublicId}</dd>
+                <dd className="break-all font-mono text-xs">{selected.providerPublicId}</dd>
               </div>
               <div>
                 <dt className="text-ink/60">Uploaded</dt>
@@ -413,6 +414,7 @@ export default function MediaLibraryManager({
         description="This removes the asset from the Media Library and schedules it for deletion from Cloudinary. This action cannot be undone."
         confirmLabel={deleting ? "Deleting…" : "Delete asset"}
         busy={deleting}
+        typography="sans"
       />
     </div>
   );

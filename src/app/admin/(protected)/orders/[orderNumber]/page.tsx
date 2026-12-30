@@ -67,7 +67,7 @@ export default async function AdminOrderDetailPage({
 
       {dbUnavailable || !order ? (
         <div className="border border-ink/20 bg-paper">
-          <StatePanel icon="alert" tone="error" title="Database unavailable">
+          <StatePanel icon="alert" tone="error" typography="sans" title="Database unavailable">
             <p>Order details could not be loaded right now. Please try again in a few moments.</p>
           </StatePanel>
         </div>

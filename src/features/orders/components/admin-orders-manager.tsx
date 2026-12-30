@@ -7,6 +7,7 @@ import Badge from "@/components/ui/badge";
 import { Button, LinkButton } from "@/components/ui/button";
 import { SelectField, TextField } from "@/components/ui/fields";
 import Icon from "@/components/ui/icon";
+import { adminType } from "@/features/admin/typography";
 import { ORDER_STATUS_VALUES, PAYMENT_STATUS_VALUES, type OrderStatus, type PaymentStatus } from "@/lib/db/schema/commerce";
 import { formatMoney } from "@/lib/money";
 import type { AdminOrderListResult, AdminOrderSort } from "../admin-service";
@@ -252,7 +253,7 @@ export default function AdminOrdersManager({
         </div>
 
         <div className="mt-4 flex flex-wrap items-center justify-between gap-3 border-t border-ink/10 pt-3">
-          <p className="text-xs font-semibold uppercase tracking-widest text-ink/75" aria-live="polite">
+          <p className={adminType.metaStrong} aria-live="polite">
             {loading ? "Loading orders…" : `${data.total} ${data.total === 1 ? "order" : "orders"} found`}
           </p>
           {hasActiveFilters && (
@@ -265,7 +266,7 @@ export default function AdminOrdersManager({
 
       {error && (
         <div className="border border-error/30 bg-paper">
-          <StatePanel icon="alert" tone="error" title="Could not load orders" className="py-8">
+          <StatePanel icon="alert" tone="error" typography="sans" title="Could not load orders" className="py-8">
             <p>{error}</p>
             <Button variant="outline" className="mt-4" onClick={() => void fetchOrders(filters, "none")}>
               Retry
@@ -278,6 +279,7 @@ export default function AdminOrdersManager({
         <div className="border border-ink/20 bg-paper">
           <StatePanel
             icon="package"
+            typography="sans"
             title={hasActiveFilters ? "No orders match your filters" : "No orders yet"}
             className="py-12"
           >
@@ -299,16 +301,16 @@ export default function AdminOrdersManager({
         <>
           {/* Desktop Table */}
           <div className={`hidden overflow-x-auto border border-ink/20 bg-paper md:block ${loading ? "opacity-60" : ""}`}>
-            <table className="w-full border-collapse text-left text-sm">
+            <table className={`w-full border-collapse text-left ${adminType.tableBody}`}>
               <thead>
-                <tr className="border-b border-ink/15 text-xs font-semibold uppercase tracking-widest text-ink/75">
-                  <th className="px-4 py-3">Order</th>
-                  <th className="px-4 py-3">Date</th>
-                  <th className="px-4 py-3">Customer</th>
-                  <th className="px-4 py-3">Total</th>
-                  <th className="px-4 py-3">Payment</th>
-                  <th className="px-4 py-3">Status</th>
-                  <th className="px-4 py-3 text-right">Action</th>
+                <tr className={adminType.tableHeadRow}>
+                  <th className="whitespace-nowrap px-4 py-3">Order</th>
+                  <th className="whitespace-nowrap px-4 py-3">Date</th>
+                  <th className="whitespace-nowrap px-4 py-3">Customer</th>
+                  <th className="whitespace-nowrap px-4 py-3 text-right">Total</th>
+                  <th className="whitespace-nowrap px-4 py-3">Payment</th>
+                  <th className="whitespace-nowrap px-4 py-3">Status</th>
+                  <th className="whitespace-nowrap px-4 py-3 text-right">Action</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-ink/10">
@@ -325,20 +327,22 @@ export default function AdminOrdersManager({
                       <td className="px-4 py-3">
                         <div className="flex flex-wrap items-center gap-2">
                           <span className="font-medium">{order.customerName}</span>
-                          <Badge tone={order.customerType === "registered" ? "stone" : "neutral"}>
+                          <Badge tone={order.customerType === "registered" ? "stone" : "neutral"} uppercase={false} className="capitalize">
                             {order.customerType}
                           </Badge>
                         </div>
-                        <p className="mt-0.5 text-xs text-ink/70">{order.customerEmail}</p>
+                        <p className={`mt-0.5 ${adminType.meta}`}>{order.customerEmail}</p>
                       </td>
-                      <td className="px-4 py-3 font-medium tabular-nums">{formatMoney(order.totalPaise)}</td>
+                      <td className="px-4 py-3 text-right font-medium tabular-nums">{formatMoney(order.totalPaise)}</td>
                       <td className="px-4 py-3">
-                        <Badge tone={paymentStatusTone(order.paymentStatus)}>
+                        <Badge tone={paymentStatusTone(order.paymentStatus)} uppercase={false}>
                           {formatStatusLabel(order.paymentStatus)}
                         </Badge>
                       </td>
                       <td className="px-4 py-3">
-                        <Badge tone={orderStatusTone(order.status)}>{formatStatusLabel(order.status)}</Badge>
+                        <Badge tone={orderStatusTone(order.status)} uppercase={false}>
+                          {formatStatusLabel(order.status)}
+                        </Badge>
                       </td>
                       <td className="px-4 py-3 text-right">
                         <LinkButton href={detailHref} variant="outline" className="min-h-10 px-4 py-2 text-xs">
@@ -371,19 +375,21 @@ export default function AdminOrdersManager({
                   <div className="mt-3 text-sm">
                     <div className="flex flex-wrap items-center gap-2">
                       <span className="font-medium">{order.customerName}</span>
-                      <Badge tone={order.customerType === "registered" ? "stone" : "neutral"}>
+                      <Badge tone={order.customerType === "registered" ? "stone" : "neutral"} uppercase={false} className="capitalize">
                         {order.customerType}
                       </Badge>
                     </div>
-                    <p className="mt-0.5 text-xs text-ink/70">{order.customerEmail}</p>
+                    <p className={`mt-0.5 ${adminType.meta}`}>{order.customerEmail}</p>
                   </div>
 
                   <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-ink/10 pt-3">
                     <div className="flex flex-wrap gap-1.5">
-                      <Badge tone={paymentStatusTone(order.paymentStatus)}>
+                      <Badge tone={paymentStatusTone(order.paymentStatus)} uppercase={false}>
                         Pay: {formatStatusLabel(order.paymentStatus)}
                       </Badge>
-                      <Badge tone={orderStatusTone(order.status)}>{formatStatusLabel(order.status)}</Badge>
+                      <Badge tone={orderStatusTone(order.status)} uppercase={false}>
+                        {formatStatusLabel(order.status)}
+                      </Badge>
                     </div>
                     <LinkButton href={detailHref} variant="outline" className="min-h-10 px-4 py-2 text-xs">
                       View order

@@ -6,6 +6,7 @@ import Badge from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { CheckboxField, SelectField, TextField } from "@/components/ui/fields";
 import { ConfirmDialog, Modal } from "@/components/ui/modal";
+import { adminType } from "@/features/admin/typography";
 import type {
   AdminShippingListResult,
   AdminShippingRuleDto,
@@ -67,12 +68,12 @@ function formatUpdatedAt(iso: string | null): string {
 
 function statusBadge(rule: AdminShippingRuleDto) {
   if (!rule.configured) {
-    return <Badge tone="gold">Not configured</Badge>;
+    return <Badge tone="gold" uppercase={false}>Not configured</Badge>;
   }
   if (rule.isActive) {
-    return <Badge tone="success">Active</Badge>;
+    return <Badge tone="success" uppercase={false}>Active</Badge>;
   }
-  return <Badge tone="neutral">Inactive</Badge>;
+  return <Badge tone="neutral" uppercase={false}>Inactive</Badge>;
 }
 
 export default function AdminShippingManager({ initialData }: { initialData: AdminShippingListResult }) {
@@ -285,20 +286,20 @@ export default function AdminShippingManager({ initialData }: { initialData: Adm
       {/* Summary cards */}
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
         <div className="border border-ink/20 bg-paper p-4">
-          <p className="text-xs font-semibold uppercase tracking-widest text-ink/65">States &amp; UTs</p>
-          <p className="mt-1 font-display text-3xl">{data.summary.totalStates}</p>
+          <p className={adminType.metricLabel}>States &amp; UTs</p>
+          <p className={`mt-1.5 ${adminType.metricValue}`}>{data.summary.totalStates}</p>
         </div>
         <div className="border border-ink/20 bg-paper p-4">
-          <p className="text-xs font-semibold uppercase tracking-widest text-ink/65">Active</p>
-          <p className="mt-1 font-display text-3xl text-olive">{data.summary.activeCount}</p>
+          <p className={adminType.metricLabel}>Active</p>
+          <p className={`mt-1.5 ${adminType.metricValue} text-olive`}>{data.summary.activeCount}</p>
         </div>
         <div className="border border-ink/20 bg-paper p-4">
-          <p className="text-xs font-semibold uppercase tracking-widest text-ink/65">Inactive</p>
-          <p className="mt-1 font-display text-3xl">{data.summary.inactiveCount}</p>
+          <p className={adminType.metricLabel}>Inactive</p>
+          <p className={`mt-1.5 ${adminType.metricValue}`}>{data.summary.inactiveCount}</p>
         </div>
         <div className="border border-ink/20 bg-paper p-4">
-          <p className="text-xs font-semibold uppercase tracking-widest text-ink/65">Unconfigured</p>
-          <p className="mt-1 font-display text-3xl">{data.summary.unconfiguredCount}</p>
+          <p className={adminType.metricLabel}>Unconfigured</p>
+          <p className={`mt-1.5 ${adminType.metricValue}`}>{data.summary.unconfiguredCount}</p>
         </div>
       </div>
 
@@ -362,7 +363,7 @@ export default function AdminShippingManager({ initialData }: { initialData: Adm
         </div>
       ) : data.items.length === 0 ? (
         <div className="border border-ink/20 bg-paper">
-          <StatePanel icon="search" title="No matching states">
+          <StatePanel icon="search" typography="sans" title="No matching states">
             <p>No Indian states or union territories matched your current search or filter.</p>
           </StatePanel>
         </div>
@@ -370,16 +371,16 @@ export default function AdminShippingManager({ initialData }: { initialData: Adm
         <>
           {/* Desktop table */}
           <div className="hidden overflow-x-auto border border-ink/20 bg-paper md:block">
-            <table className="w-full border-collapse text-left text-sm">
+            <table className={`w-full border-collapse text-left ${adminType.tableBody}`}>
               <thead>
-                <tr className="border-b border-ink/15 bg-stone/40 text-xs font-semibold uppercase tracking-widest text-ink/75">
-                  <th className="px-4 py-3">State / UT</th>
-                  <th className="px-4 py-3">Shipping Charge</th>
-                  <th className="px-4 py-3">Free Over</th>
-                  <th className="px-4 py-3">Est. Delivery</th>
-                  <th className="px-4 py-3">Status</th>
-                  <th className="px-4 py-3">Last Updated</th>
-                  <th className="px-4 py-3 text-right">Actions</th>
+                <tr className={`${adminType.tableHeadRow} bg-stone/40`}>
+                  <th className="whitespace-nowrap px-4 py-3">State / UT</th>
+                  <th className="whitespace-nowrap px-4 py-3 text-right">Shipping Charge</th>
+                  <th className="whitespace-nowrap px-4 py-3 text-right">Free Over</th>
+                  <th className="whitespace-nowrap px-4 py-3">Est. Delivery</th>
+                  <th className="whitespace-nowrap px-4 py-3">Status</th>
+                  <th className="whitespace-nowrap px-4 py-3">Last Updated</th>
+                  <th className="whitespace-nowrap px-4 py-3 text-right">Actions</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-ink/10">
@@ -387,12 +388,12 @@ export default function AdminShippingManager({ initialData }: { initialData: Adm
                   <tr key={rule.stateCode} className="hover:bg-stone/20">
                     <td className="px-4 py-3">
                       <div className="font-medium text-ink">{rule.stateName}</div>
-                      <div className="text-xs uppercase tracking-wider text-ink/60">{rule.stateCode}</div>
+                      <div className={adminType.meta}>{rule.stateCode}</div>
                     </td>
-                    <td className="px-4 py-3 font-medium">
+                    <td className="px-4 py-3 text-right font-medium tabular-nums">
                       {rule.chargePaise !== null ? formatMoney(rule.chargePaise) : "—"}
                     </td>
-                    <td className="px-4 py-3 text-ink/80">
+                    <td className="px-4 py-3 text-right text-ink/80 tabular-nums">
                       {rule.freeOverPaise !== null ? formatMoney(rule.freeOverPaise) : "—"}
                     </td>
                     <td className="px-4 py-3 text-ink/80">
@@ -442,8 +443,8 @@ export default function AdminShippingManager({ initialData }: { initialData: Adm
               <div key={rule.stateCode} className="border border-ink/20 bg-paper p-4">
                 <div className="flex items-start justify-between gap-3">
                   <div>
-                    <h2 className="font-medium text-ink">{rule.stateName}</h2>
-                    <p className="text-xs uppercase tracking-wider text-ink/60">{rule.stateCode}</p>
+                    <h2 className="font-semibold text-ink">{rule.stateName}</h2>
+                    <p className={adminType.meta}>{rule.stateCode}</p>
                   </div>
                   {statusBadge(rule)}
                 </div>
@@ -510,6 +511,7 @@ export default function AdminShippingManager({ initialData }: { initialData: Adm
             ? `${editingRule.configured ? "Edit" : "Configure"} Shipping — ${editingRule.stateName} (${editingRule.stateCode})`
             : "Configure Shipping"
         }
+        typography="sans"
       >
         <form onSubmit={handleSave} className="space-y-4">
           {formError && (
@@ -602,6 +604,7 @@ export default function AdminShippingManager({ initialData }: { initialData: Adm
             : `Customers selecting ${toggleTarget?.stateName ?? ""} at checkout will be able to place orders using the configured shipping charge.`
         }
         confirmLabel={toggleTarget?.isActive ? "Deactivate" : "Activate"}
+        typography="sans"
       />
     </div>
   );

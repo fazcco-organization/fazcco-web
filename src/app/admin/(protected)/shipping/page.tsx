@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { Breadcrumbs, StatePanel } from "@/components/shared/states";
 import AdminUnauthorized from "@/features/admin/admin-unauthorized";
+import { adminType } from "@/features/admin/typography";
 import { listAdminShippingRules, type AdminShippingListResult } from "@/features/shipping/admin-service";
 import AdminShippingManager from "@/features/shipping/components/admin-shipping-manager";
 import { requireAdmin } from "@/lib/auth/admin-auth";
@@ -34,15 +35,15 @@ export default async function AdminShippingPage() {
     <div className="space-y-6">
       <div>
         <Breadcrumbs items={[{ href: "/admin", label: "Dashboard" }, { label: "Shipping" }]} />
-        <h1 className="font-display text-4xl leading-tight tracking-[-.03em] sm:text-5xl">Shipping</h1>
-        <p className="mt-2 text-sm text-ink/80">
+        <h1 className={adminType.pageTitle}>Shipping</h1>
+        <p className={adminType.pageSubtitle}>
           Manage state-wise shipping charges, free-shipping thresholds, and delivery availability across India.
         </p>
       </div>
 
       {dbUnavailable || !initialData ? (
         <div className="border border-ink/20 bg-paper">
-          <StatePanel icon="alert" tone="error" title="Database unavailable">
+          <StatePanel icon="alert" tone="error" typography="sans" title="Database unavailable">
             <p>Shipping rules could not be loaded right now. Please try again in a few moments.</p>
           </StatePanel>
         </div>

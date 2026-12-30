@@ -6,6 +6,7 @@ import Badge from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { CheckboxField, SelectField, TextField } from "@/components/ui/fields";
 import { ConfirmDialog, Modal } from "@/components/ui/modal";
+import { adminType } from "@/features/admin/typography";
 import type {
   AdminCouponComputedStatus,
   AdminCouponDetailDto,
@@ -106,13 +107,13 @@ function formatDateTime(iso: string | null): string {
 function statusBadge(status: AdminCouponComputedStatus) {
   switch (status) {
     case "active":
-      return <Badge tone="success">Active</Badge>;
+      return <Badge tone="success" uppercase={false}>Active</Badge>;
     case "scheduled":
-      return <Badge tone="gold">Scheduled</Badge>;
+      return <Badge tone="gold" uppercase={false}>Scheduled</Badge>;
     case "expired":
-      return <Badge tone="error">Expired</Badge>;
+      return <Badge tone="error" uppercase={false}>Expired</Badge>;
     default:
-      return <Badge tone="neutral">Inactive</Badge>;
+      return <Badge tone="neutral" uppercase={false}>Inactive</Badge>;
   }
 }
 
@@ -409,20 +410,20 @@ export default function AdminCouponsManager({ initialData }: { initialData: Admi
       {/* Overview summary cards */}
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
         <div className="border border-ink/15 bg-paper p-4">
-          <p className="text-xs font-semibold uppercase tracking-widest text-ink/60">Total coupons</p>
-          <p className="mt-1 font-display text-3xl text-ink">{data.summary.totalCount}</p>
+          <p className={adminType.metricLabel}>Total coupons</p>
+          <p className={`mt-1.5 ${adminType.metricValue}`}>{data.summary.totalCount}</p>
         </div>
         <div className="border border-ink/15 bg-paper p-4">
-          <p className="text-xs font-semibold uppercase tracking-widest text-ink/60">Active</p>
-          <p className="mt-1 font-display text-3xl text-olive">{data.summary.activeCount}</p>
+          <p className={adminType.metricLabel}>Active</p>
+          <p className={`mt-1.5 ${adminType.metricValue} text-olive`}>{data.summary.activeCount}</p>
         </div>
         <div className="border border-ink/15 bg-paper p-4">
-          <p className="text-xs font-semibold uppercase tracking-widest text-ink/60">Expired</p>
-          <p className="mt-1 font-display text-3xl text-red-700">{data.summary.expiredCount}</p>
+          <p className={adminType.metricLabel}>Expired</p>
+          <p className={`mt-1.5 ${adminType.metricValue} text-error`}>{data.summary.expiredCount}</p>
         </div>
         <div className="border border-ink/15 bg-paper p-4">
-          <p className="text-xs font-semibold uppercase tracking-widest text-ink/60">Total redemptions</p>
-          <p className="mt-1 font-display text-3xl text-ink">{data.summary.totalRedemptions}</p>
+          <p className={adminType.metricLabel}>Total redemptions</p>
+          <p className={`mt-1.5 ${adminType.metricValue}`}>{data.summary.totalRedemptions}</p>
         </div>
       </div>
 
@@ -487,7 +488,7 @@ export default function AdminCouponsManager({ initialData }: { initialData: Admi
       {/* Coupons table */}
       <div className="border border-ink/15 bg-paper">
         {data.items.length === 0 ? (
-          <StatePanel icon="bag" title="No coupons found">
+          <StatePanel icon="bag" typography="sans" title="No coupons found">
             <p>
               {query || statusFilter !== "all"
                 ? "Try adjusting your search or status filter."
@@ -515,16 +516,16 @@ export default function AdminCouponsManager({ initialData }: { initialData: Admi
           </StatePanel>
         ) : (
           <div className="overflow-x-auto">
-            <table className="w-full min-w-[820px] border-collapse text-left text-sm">
+            <table className={`w-full min-w-[820px] border-collapse text-left ${adminType.tableBody}`}>
               <thead>
-                <tr className="border-b border-ink/15 bg-ink/[0.03] text-xs font-semibold uppercase tracking-wider text-ink/70">
-                  <th className="px-4 py-3">Code</th>
-                  <th className="px-4 py-3">Discount</th>
-                  <th className="px-4 py-3">Min order</th>
-                  <th className="px-4 py-3">Usage / Limits</th>
-                  <th className="px-4 py-3">Validity</th>
-                  <th className="px-4 py-3">Status</th>
-                  <th className="px-4 py-3 text-right">Actions</th>
+                <tr className={`${adminType.tableHeadRow} bg-ink/[0.03]`}>
+                  <th className="whitespace-nowrap px-4 py-3">Code</th>
+                  <th className="whitespace-nowrap px-4 py-3">Discount</th>
+                  <th className="whitespace-nowrap px-4 py-3 text-right">Min order</th>
+                  <th className="whitespace-nowrap px-4 py-3">Usage / Limits</th>
+                  <th className="whitespace-nowrap px-4 py-3">Validity</th>
+                  <th className="whitespace-nowrap px-4 py-3">Status</th>
+                  <th className="whitespace-nowrap px-4 py-3 text-right">Actions</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-ink/10">
@@ -650,6 +651,7 @@ export default function AdminCouponsManager({ initialData }: { initialData: Admi
         open={modalOpen}
         onClose={closeModal}
         title={editingCoupon ? `Edit coupon ${editingCoupon.code}` : "Create coupon"}
+        typography="sans"
       >
         <p className="mb-4 text-xs text-ink/70">
           Configure discount rules, minimum order, and redemption limits. Monetary amounts are entered in INR.
@@ -789,6 +791,7 @@ export default function AdminCouponsManager({ initialData }: { initialData: Admi
         open={Boolean(usageModalCoupon)}
         onClose={() => setUsageModalCoupon(null)}
         title={usageModalCoupon ? `Usage for ${usageModalCoupon.code}` : "Coupon usage"}
+        typography="sans"
       >
         {usageModalCoupon && (
           <div className="space-y-4">
@@ -802,11 +805,11 @@ export default function AdminCouponsManager({ initialData }: { initialData: Admi
               <div className="max-h-80 overflow-y-auto border border-ink/15">
                 <table className="w-full border-collapse text-left text-xs">
                   <thead>
-                    <tr className="border-b border-ink/15 bg-ink/[0.03] uppercase tracking-wider text-ink/70">
-                      <th className="px-3 py-2">Order</th>
-                      <th className="px-3 py-2">Customer</th>
-                      <th className="px-3 py-2">Discount</th>
-                      <th className="px-3 py-2">Status</th>
+                    <tr className={`${adminType.tableHeadRow} bg-ink/[0.03]`}>
+                      <th className="whitespace-nowrap px-3 py-2">Order</th>
+                      <th className="whitespace-nowrap px-3 py-2">Customer</th>
+                      <th className="whitespace-nowrap px-3 py-2 text-right">Discount</th>
+                      <th className="whitespace-nowrap px-3 py-2">Status</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-ink/10">
@@ -849,6 +852,7 @@ export default function AdminCouponsManager({ initialData }: { initialData: Admi
         }
         confirmLabel={toggleTarget?.isActive ? "Deactivate" : "Activate"}
         busy={toggleBusy}
+        typography="sans"
       />
 
       {/* Delete Confirmation */}
@@ -860,6 +864,7 @@ export default function AdminCouponsManager({ initialData }: { initialData: Admi
         description="This permanently removes the unused coupon. If a coupon has been redeemed, deactivate it instead."
         confirmLabel="Delete coupon"
         busy={deleteBusy}
+        typography="sans"
       />
     </div>
   );

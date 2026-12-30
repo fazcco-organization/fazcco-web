@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { Breadcrumbs, StatePanel } from "@/components/shared/states";
 import AdminUnauthorized from "@/features/admin/admin-unauthorized";
+import { adminType } from "@/features/admin/typography";
 import {
   listAdminCategoryOptions,
   listAdminProducts,
@@ -45,15 +46,15 @@ export default async function AdminProductsPage() {
     <div className="space-y-6">
       <div>
         <Breadcrumbs items={[{ href: "/admin", label: "Dashboard" }, { label: "Products" }]} />
-        <h1 className="font-display text-4xl leading-tight tracking-[-.03em] sm:text-5xl">Products</h1>
-        <p className="mt-2 text-sm text-ink/80">
+        <h1 className={adminType.pageTitle}>Products</h1>
+        <p className={adminType.pageSubtitle}>
           Manage catalogue products, variants, SKUs, INR pricing, and publishing status.
         </p>
       </div>
 
       {dbUnavailable || !initialData ? (
         <div className="border border-ink/20 bg-paper">
-          <StatePanel icon="alert" tone="error" title="Database unavailable">
+          <StatePanel icon="alert" tone="error" typography="sans" title="Database unavailable">
             <p>Products could not be loaded right now. Please try again in a few moments.</p>
           </StatePanel>
         </div>

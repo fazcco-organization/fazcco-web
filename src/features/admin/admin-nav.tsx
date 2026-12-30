@@ -8,6 +8,7 @@ import Icon from "@/components/ui/icon";
 import { canAccessPermissions } from "@/lib/auth/permissions-client";
 import { DASHBOARD_PERMISSIONS, getPermittedAdminSections } from "./sections";
 import type { SafeAdminDto } from "./types";
+import { adminType } from "./typography";
 
 type AdminNavProps = {
   admin: SafeAdminDto;
@@ -35,8 +36,8 @@ function NavList({ admin, onNavigate }: { admin: SafeAdminDto; onNavigate?: () =
               href={item.href}
               onClick={onNavigate}
               aria-current={active ? "page" : undefined}
-              className={`flex min-h-11 items-center px-4 text-sm font-medium transition-colors ${
-                active ? "bg-olive text-white" : "text-ink hover:bg-ink/10"
+              className={`flex min-h-11 items-center px-4 ${adminType.navItem} transition-colors ${
+                active ? "bg-olive font-semibold text-white" : "text-ink hover:bg-ink/10"
               }`}
             >
               {item.label}

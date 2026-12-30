@@ -8,6 +8,7 @@ import Butterfly from "@/components/ui/butterfly";
 import Icon from "@/components/ui/icon";
 import AdminNav from "./admin-nav";
 import type { SafeAdminDto } from "./types";
+import { adminType } from "./typography";
 
 function formatRoleLabel(roleSlug: string): string {
   return roleSlug
@@ -50,17 +51,17 @@ export default function AdminShell({ admin, children }: { admin: SafeAdminDto; c
               <Icon name="menu" />
             </button>
             <Butterfly className="w-6 lg:hidden" />
-            <span className="hidden truncate text-xs font-semibold uppercase tracking-[.2em] text-olive sm:inline">
+            <span className={`hidden truncate sm:inline ${adminType.eyebrow}`}>
               Admin Console
             </span>
           </div>
 
           <div className="flex min-w-0 items-center gap-3">
             <div className="hidden min-w-0 text-right sm:block">
-              <p className="truncate text-sm font-semibold leading-tight">{admin.name}</p>
-              <p className="truncate text-xs text-ink/70">{admin.email}</p>
+              <p className="truncate text-sm font-semibold leading-tight text-ink">{admin.name}</p>
+              <p className={`truncate ${adminType.meta}`}>{admin.email}</p>
             </div>
-            <Badge tone="stone" className="max-md:hidden whitespace-nowrap">
+            <Badge tone="stone" uppercase={false} className="max-md:hidden whitespace-nowrap">
               {formatRoleLabel(admin.roleSlug)}
             </Badge>
             <Button

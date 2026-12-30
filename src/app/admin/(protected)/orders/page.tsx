@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { Breadcrumbs, StatePanel } from "@/components/shared/states";
 import AdminUnauthorized from "@/features/admin/admin-unauthorized";
+import { adminType } from "@/features/admin/typography";
 import { listAdminOrders, type AdminOrderListResult } from "@/features/orders/admin-service";
 import AdminOrdersManager from "@/features/orders/components/admin-orders-manager";
 import { parseOrderListFiltersFromSearchParams } from "@/features/orders/order-list-url";
@@ -49,15 +50,15 @@ export default async function AdminOrdersPage({ searchParams }: { searchParams: 
     <div className="space-y-6">
       <div>
         <Breadcrumbs items={[{ href: "/admin", label: "Dashboard" }, { label: "Orders" }]} />
-        <h1 className="font-display text-4xl leading-tight tracking-[-.03em] sm:text-5xl">Orders</h1>
-        <p className="mt-2 text-sm text-ink/80">
+        <h1 className={adminType.pageTitle}>Orders</h1>
+        <p className={adminType.pageSubtitle}>
           Search, inspect, and manage customer and guest order fulfillment.
         </p>
       </div>
 
       {dbUnavailable || !initialData ? (
         <div className="border border-ink/20 bg-paper">
-          <StatePanel icon="alert" tone="error" title="Database unavailable">
+          <StatePanel icon="alert" tone="error" typography="sans" title="Database unavailable">
             <p>Orders could not be loaded right now. Please try again in a few moments.</p>
           </StatePanel>
         </div>

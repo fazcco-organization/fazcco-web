@@ -3,6 +3,7 @@ import AdminUnauthorized from "@/features/admin/admin-unauthorized";
 import { getAdminDashboardData, type AdminDashboardData } from "@/features/admin/dashboard";
 import AdminDashboardView from "@/features/admin/dashboard-view";
 import { canAccessPermissions, DASHBOARD_PERMISSIONS } from "@/features/admin/sections";
+import { adminType } from "@/features/admin/typography";
 import { requireAdmin } from "@/lib/auth/admin-auth";
 import { classifyDbError } from "@/lib/db";
 
@@ -29,9 +30,9 @@ export default async function AdminDashboardPage() {
     return (
       <>
         <Breadcrumbs items={[{ label: "Dashboard" }]} />
-        <h1 className="font-display text-4xl leading-tight tracking-[-.03em] sm:text-5xl">Dashboard</h1>
+        <h1 className={adminType.pageTitle}>Dashboard</h1>
         <div className="mt-6 border border-ink/20 bg-paper">
-          <StatePanel icon="alert" tone="error" title="Database unavailable">
+          <StatePanel icon="alert" tone="error" typography="sans" title="Database unavailable">
             <p>Live store metrics could not be loaded right now. Please try again in a few moments.</p>
           </StatePanel>
         </div>

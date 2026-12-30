@@ -6,6 +6,7 @@ import Badge, { type BadgeTone } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { SelectField, TextField } from "@/components/ui/fields";
 import { ConfirmDialog, Modal } from "@/components/ui/modal";
+import { adminType } from "@/features/admin/typography";
 import type {
   AdminInventoryItemDto,
   AdminInventoryListResult,
@@ -302,8 +303,8 @@ export default function AdminInventoryManager({
       <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-6">
         {overviewCards.map((c) => (
           <li key={c.label} className="min-w-0 border border-ink/20 bg-paper p-4">
-            <p className="text-xs font-semibold uppercase tracking-widest text-ink/75">{c.label}</p>
-            <p className="mt-2 font-display text-3xl tabular-nums">{c.value}</p>
+            <p className={adminType.metricLabel}>{c.label}</p>
+            <p className={`mt-2 ${adminType.metricValue}`}>{c.value}</p>
           </li>
         ))}
       </ul>
@@ -372,7 +373,7 @@ export default function AdminInventoryManager({
 
       {data.items.length === 0 ? (
         <div className="border border-ink/20 bg-paper">
-          <StatePanel icon="package" title="No inventory records found" className="py-10">
+          <StatePanel icon="package" typography="sans" title="No inventory records found" className="py-10">
             <p>
               {query.trim() || stockFilter !== "all"
                 ? "Try clearing your search or stock filter."
@@ -384,17 +385,17 @@ export default function AdminInventoryManager({
         <>
           {/* Desktop table */}
           <div className="hidden overflow-x-auto border border-ink/20 bg-paper md:block">
-            <table className="w-full border-collapse text-left text-sm">
+            <table className={`w-full border-collapse text-left ${adminType.tableBody}`}>
               <thead>
-                <tr className="border-b border-ink/15 text-xs font-semibold uppercase tracking-widest text-ink/75">
-                  <th className="px-4 py-3">Product / Variant</th>
-                  <th className="px-4 py-3">SKU</th>
-                  <th className="px-4 py-3">On Hand</th>
-                  <th className="px-4 py-3">Reserved</th>
-                  <th className="px-4 py-3">Available</th>
-                  <th className="px-4 py-3">Threshold</th>
-                  <th className="px-4 py-3">Status</th>
-                  <th className="px-4 py-3 text-right">Actions</th>
+                <tr className={adminType.tableHeadRow}>
+                  <th className="whitespace-nowrap px-4 py-3">Product / Variant</th>
+                  <th className="whitespace-nowrap px-4 py-3">SKU</th>
+                  <th className="whitespace-nowrap px-4 py-3 text-right">On Hand</th>
+                  <th className="whitespace-nowrap px-4 py-3 text-right">Reserved</th>
+                  <th className="whitespace-nowrap px-4 py-3 text-right">Available</th>
+                  <th className="whitespace-nowrap px-4 py-3 text-right">Threshold</th>
+                  <th className="whitespace-nowrap px-4 py-3">Status</th>
+                  <th className="whitespace-nowrap px-4 py-3 text-right">Actions</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-ink/10">
@@ -405,12 +406,12 @@ export default function AdminInventoryManager({
                       <p className="text-xs text-ink/75">{item.variantLabel}</p>
                     </td>
                     <td className="px-4 py-3 font-mono text-xs">{item.sku}</td>
-                    <td className="px-4 py-3 tabular-nums font-medium">{item.onHand}</td>
-                    <td className="px-4 py-3 tabular-nums text-ink/80">{item.reserved}</td>
-                    <td className="px-4 py-3 tabular-nums font-semibold">{item.available}</td>
-                    <td className="px-4 py-3 tabular-nums text-ink/80">{item.lowStockThreshold}</td>
+                    <td className="px-4 py-3 text-right font-medium tabular-nums">{item.onHand}</td>
+                    <td className="px-4 py-3 text-right text-ink/80 tabular-nums">{item.reserved}</td>
+                    <td className="px-4 py-3 text-right font-semibold tabular-nums">{item.available}</td>
+                    <td className="px-4 py-3 text-right text-ink/80 tabular-nums">{item.lowStockThreshold}</td>
                     <td className="px-4 py-3">
-                      <Badge tone={stockBadgeTone(item.stockStatus)}>{stockBadgeLabel(item.stockStatus)}</Badge>
+                      <Badge tone={stockBadgeTone(item.stockStatus)} uppercase={false}>{stockBadgeLabel(item.stockStatus)}</Badge>
                     </td>
                     <td className="px-4 py-3 text-right">
                       <div className="inline-flex flex-wrap justify-end gap-2">
@@ -461,7 +462,7 @@ export default function AdminInventoryManager({
                       {item.variantLabel} · <span className="font-mono">{item.sku}</span>
                     </p>
                   </div>
-                  <Badge tone={stockBadgeTone(item.stockStatus)}>{stockBadgeLabel(item.stockStatus)}</Badge>
+                  <Badge tone={stockBadgeTone(item.stockStatus)} uppercase={false}>{stockBadgeLabel(item.stockStatus)}</Badge>
                 </div>
                 <div className="mt-3 grid grid-cols-2 gap-2 text-xs text-ink/85">
                   <span className="tabular-nums">On hand: {item.onHand}</span>
@@ -538,21 +539,22 @@ export default function AdminInventoryManager({
           onClose={() => !adjBusy && setAdjustTarget(null)}
           title={adjustTarget ? `Adjust Stock — ${adjustTarget.sku}` : "Adjust Stock"}
           maxWidthClass="max-w-lg"
+          typography="sans"
         >
           {adjustTarget && (
             <form onSubmit={handleAdjustSubmit} noValidate className="grid gap-4">
-              <div className="grid grid-cols-3 gap-2 border border-ink/15 bg-linen/60 p-3 text-center text-xs">
+              <div className="grid grid-cols-3 gap-2 border border-ink/15 bg-linen/60 p-3 text-center">
                 <div>
-                  <p className="uppercase tracking-widest text-ink/70">On Hand</p>
-                  <p className="mt-1 font-display text-xl tabular-nums">{adjustTarget.onHand}</p>
+                  <p className={adminType.metricLabel}>On Hand</p>
+                  <p className={`mt-1 ${adminType.metricValueCompact}`}>{adjustTarget.onHand}</p>
                 </div>
                 <div>
-                  <p className="uppercase tracking-widest text-ink/70">Reserved</p>
-                  <p className="mt-1 font-display text-xl tabular-nums">{adjustTarget.reserved}</p>
+                  <p className={adminType.metricLabel}>Reserved</p>
+                  <p className={`mt-1 ${adminType.metricValueCompact}`}>{adjustTarget.reserved}</p>
                 </div>
                 <div>
-                  <p className="uppercase tracking-widest text-ink/70">Available</p>
-                  <p className="mt-1 font-display text-xl tabular-nums">{adjustTarget.available}</p>
+                  <p className={adminType.metricLabel}>Available</p>
+                  <p className={`mt-1 ${adminType.metricValueCompact}`}>{adjustTarget.available}</p>
                 </div>
               </div>
 
@@ -653,6 +655,7 @@ export default function AdminInventoryManager({
           }
           confirmLabel="Confirm adjustment"
           busy={adjBusy}
+          typography="sans"
         />
       )}
 
@@ -663,6 +666,7 @@ export default function AdminInventoryManager({
           onClose={() => !threshBusy && setThreshTarget(null)}
           title={threshTarget ? `Low-Stock Threshold — ${threshTarget.sku}` : "Low-Stock Threshold"}
           maxWidthClass="max-w-md"
+          typography="sans"
         >
           <form onSubmit={handleThresholdSubmit} noValidate className="grid gap-4">
             {threshError && (
@@ -699,6 +703,7 @@ export default function AdminInventoryManager({
         onClose={() => setHistoryOpen(false)}
         title={historyData ? `Movements — ${historyData.sku}` : "Movement History"}
         maxWidthClass="max-w-2xl"
+        typography="sans"
       >
         <div className="space-y-4">
           {historyData && (
@@ -748,13 +753,13 @@ export default function AdminInventoryManager({
                   <li key={m.id} className="p-3 text-sm">
                     <div className="flex flex-wrap items-center justify-between gap-2">
                       <div className="flex items-center gap-2">
-                        <Badge tone={m.category === "manual" ? "olive" : "gold"}>
+                        <Badge tone={m.category === "manual" ? "olive" : "gold"} uppercase={false}>
                           {m.category === "manual" ? "Manual" : "Order"}
                         </Badge>
                         <span className="font-semibold capitalize">{formatReasonLabel(m.reason)}</span>
                       </div>
                       <span
-                        className={`font-display text-lg tabular-nums ${
+                        className={`text-base font-semibold tabular-nums ${
                           m.delta >= 0 ? "text-success" : "text-error"
                         }`}
                       >
