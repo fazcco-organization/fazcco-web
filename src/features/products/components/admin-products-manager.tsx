@@ -8,6 +8,7 @@ import Badge, { type BadgeTone } from "@/components/ui/badge";
 import { Button, LinkButton } from "@/components/ui/button";
 import { SelectField, TextField } from "@/components/ui/fields";
 import { ConfirmDialog } from "@/components/ui/modal";
+import { adminType } from "@/features/admin/typography";
 import { formatMoney } from "@/lib/money";
 import type { AdminProductListItem, AdminProductListResult, ProductStatus } from "../admin-service";
 
@@ -187,6 +188,7 @@ export default function AdminProductsManager({
         <div className="border border-ink/20 bg-paper">
           <StatePanel
             icon="package"
+            typography="sans"
             title="No products found"
             action={canWrite && !query.trim() && statusFilter === "all" && !categoryFilter ? { href: "/admin/products/new", label: "Create product" } : undefined}
             className="py-10"
@@ -202,16 +204,16 @@ export default function AdminProductsManager({
         <>
           {/* Desktop table */}
           <div className="hidden overflow-x-auto border border-ink/20 bg-paper md:block">
-            <table className="w-full border-collapse text-left text-sm">
+            <table className={`w-full border-collapse text-left ${adminType.tableBody}`}>
               <thead>
-                <tr className="border-b border-ink/15 text-xs font-semibold uppercase tracking-widest text-ink/75">
-                  <th className="px-4 py-3">Product</th>
-                  <th className="px-4 py-3">Category</th>
-                  <th className="px-4 py-3">Price</th>
-                  <th className="px-4 py-3">Variants</th>
-                  <th className="px-4 py-3">Stock</th>
-                  <th className="px-4 py-3">Status</th>
-                  <th className="px-4 py-3 text-right">Actions</th>
+                <tr className={adminType.tableHeadRow}>
+                  <th className="whitespace-nowrap px-4 py-3">Product</th>
+                  <th className="whitespace-nowrap px-4 py-3">Category</th>
+                  <th className="whitespace-nowrap px-4 py-3 text-right">Price</th>
+                  <th className="whitespace-nowrap px-4 py-3 text-right">Variants</th>
+                  <th className="whitespace-nowrap px-4 py-3 text-right">Stock</th>
+                  <th className="whitespace-nowrap px-4 py-3">Status</th>
+                  <th className="whitespace-nowrap px-4 py-3 text-right">Actions</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-ink/10">
@@ -241,20 +243,20 @@ export default function AdminProductsManager({
                             <Link href={`/admin/products/${item.publicId}`} className="font-semibold hover:underline">
                               {item.name}
                             </Link>
-                            {item.isFeatured && <Badge tone="stone">Featured</Badge>}
+                            {item.isFeatured && <Badge tone="stone" uppercase={false}>Featured</Badge>}
                           </div>
                           <p className="font-mono text-xs text-ink/70">{item.slug}</p>
                         </div>
                       </div>
                     </td>
                     <td className="px-4 py-3 text-ink/85">{item.primaryCategoryName ?? "Unassigned"}</td>
-                    <td className="px-4 py-3 tabular-nums font-medium">{formatPriceRange(item)}</td>
-                    <td className="px-4 py-3 tabular-nums">
+                    <td className="px-4 py-3 text-right font-medium tabular-nums">{formatPriceRange(item)}</td>
+                    <td className="px-4 py-3 text-right tabular-nums">
                       {item.activeVariantCount} / {item.variantCount} active
                     </td>
-                    <td className="px-4 py-3 tabular-nums">{item.totalAvailableStock}</td>
+                    <td className="px-4 py-3 text-right tabular-nums">{item.totalAvailableStock}</td>
                     <td className="px-4 py-3">
-                      <Badge tone={statusTone(item.status)}>{item.status}</Badge>
+                      <Badge tone={statusTone(item.status)} uppercase={false} className="capitalize">{item.status}</Badge>
                     </td>
                     <td className="px-4 py-3 text-right">
                       <div className="inline-flex flex-wrap justify-end gap-2">
@@ -292,7 +294,7 @@ export default function AdminProductsManager({
                     </Link>
                     <p className="font-mono text-xs text-ink/70">{item.slug}</p>
                   </div>
-                  <Badge tone={statusTone(item.status)}>{item.status}</Badge>
+                  <Badge tone={statusTone(item.status)} uppercase={false} className="capitalize">{item.status}</Badge>
                 </div>
                 <div className="mt-3 grid grid-cols-2 gap-2 text-xs text-ink/80">
                   <span>Category: {item.primaryCategoryName ?? "Unassigned"}</span>
@@ -361,6 +363,7 @@ export default function AdminProductsManager({
           description={`"${archiveTarget?.name}" will be hidden from the storefront while preserving order and inventory history.`}
           confirmLabel="Archive"
           busy={archiving}
+          typography="sans"
         />
       )}
     </div>

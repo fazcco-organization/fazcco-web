@@ -11,6 +11,7 @@ export default function AdminUnauthorized({
     <StatePanel
       icon="alert"
       tone="error"
+      typography="sans"
       title={title}
       action={{ href: "/admin", label: "Back to dashboard" }}
     >

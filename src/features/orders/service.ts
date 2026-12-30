@@ -7,6 +7,7 @@ import { enforceRateLimit } from "@/lib/auth/rate-limit";
 import { generateOpaqueToken, sha256Hex } from "@/lib/auth/tokens";
 import { getDb, isDuplicateKeyError, withTransaction, type FazccoDb } from "@/lib/db";
 import { notifyOrderStatusTransitionSafe } from "@/features/notifications/order-emails";
+import { loadOrderItemPreviews, type OrderPreviewItemDto } from "./order-preview";
 import { orderAddresses, orderItems, orders, orderStatusHistory, payments, type OrderStatus, type PaymentStatus } from "@/lib/db/schema";
 import { getServerEnv } from "@/lib/env";
 import { ConflictError, InsufficientStockError, NotFoundError, ValidationError } from "@/lib/errors";
@@ -54,6 +55,9 @@ export type OrderSummaryDto = {
   estimatedDeliveryDate: string | null;
   reservationExpiresAt: Date | null;
   createdAt: Date;
+  previewItem?: OrderPreviewItemDto | null;
+  lineCount?: number;
+  totalQuantity?: number;
 };
 
 export type OrderDetailDto = OrderSummaryDto & {
@@ -390,7 +394,20 @@ export async function createPendingOrder(
 
 export async function listCustomerOrders(userId: number, db: FazccoDb = getDb()): Promise<OrderSummaryDto[]> {
   const rows = await db.select().from(orders).where(eq(orders.userId, userId)).orderBy(desc(orders.createdAt));
-  return rows.map(toOrderSummary);
+  if (rows.length === 0) return [];
+  const previews = await loadOrderItemPreviews(
+    rows.map((r) => r.id),
+    db,
+  );
+  return rows.map((row) => {
+    const preview = previews.get(row.id);
+    return {
+      ...toOrderSummary(row),
+      previewItem: preview?.previewItem ?? null,
+      lineCount: preview?.lineCount ?? 0,
+      totalQuantity: preview?.totalQuantity ?? 0,
+    };
+  });
 }
 
 /** Enforces strict ownership: only the customer who owns the order can read it. */

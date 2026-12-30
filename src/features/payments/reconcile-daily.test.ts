@@ -10,9 +10,11 @@ vi.mock("@/lib/env", () => ({
 
 const mockCommitOrderReservationsInTx = vi.fn();
 const mockReleaseOrderReservationsInTx = vi.fn();
+const mockRestockCommittedOrderReservationsInTx = vi.fn().mockResolvedValue(0);
 vi.mock("@/features/inventory/service", () => ({
   commitOrderReservationsInTx: (...args: unknown[]) => mockCommitOrderReservationsInTx(...args),
   releaseOrderReservationsInTx: (...args: unknown[]) => mockReleaseOrderReservationsInTx(...args),
+  restockCommittedOrderReservationsInTx: (...args: unknown[]) => mockRestockCommittedOrderReservationsInTx(...args),
 }));
 
 const mockFetchRazorpayPayment = vi.fn();

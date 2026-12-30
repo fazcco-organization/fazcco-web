@@ -7,6 +7,7 @@ import Badge from "@/components/ui/badge";
 import { Button, LinkButton } from "@/components/ui/button";
 import { TextAreaField } from "@/components/ui/fields";
 import { Modal } from "@/components/ui/modal";
+import { adminType } from "@/features/admin/typography";
 import type { AdminCustomerAddressDto, AdminCustomerDetailDto } from "@/features/customers/admin-service";
 import {
   formatOrderDate,
@@ -22,7 +23,7 @@ function AddressCard({ address, subtitle }: { address: AdminCustomerAddressDto; 
     <div className="border border-ink/15 bg-linen/40 p-4 text-sm leading-6">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <p className="font-semibold">{address.label || address.fullName}</p>
-        {address.isDefault ? <Badge tone="olive">Default</Badge> : null}
+        {address.isDefault ? <Badge tone="olive" uppercase={false}>Default</Badge> : null}
         {subtitle ? <span className="text-xs text-ink/65">{subtitle}</span> : null}
       </div>
       <p className="text-ink/80">{address.fullName}</p>
@@ -104,11 +105,11 @@ export default function AdminCustomerDetail({
       <div className="flex flex-wrap items-start justify-between gap-4 border border-ink/20 bg-paper p-5">
         <div className="space-y-2">
           <div className="flex flex-wrap items-center gap-2">
-            <h2 className="font-display text-2xl sm:text-3xl">{customer.name}</h2>
-            {isRegistered ? <Badge tone="olive">Registered</Badge> : <Badge tone="stone">Guest</Badge>}
-            {customer.accountStatus === "active" && <Badge tone="success">Active</Badge>}
-            {customer.accountStatus === "inactive" && <Badge tone="error">Inactive</Badge>}
-            {customer.accountStatus === "not_applicable" && <Badge tone="neutral">Not Applicable</Badge>}
+            <h2 className={adminType.sectionHeading}>{customer.name}</h2>
+            {isRegistered ? <Badge tone="olive" uppercase={false}>Registered</Badge> : <Badge tone="stone" uppercase={false}>Guest</Badge>}
+            {customer.accountStatus === "active" && <Badge tone="success" uppercase={false}>Active</Badge>}
+            {customer.accountStatus === "inactive" && <Badge tone="error" uppercase={false}>Inactive</Badge>}
+            {customer.accountStatus === "not_applicable" && <Badge tone="neutral" uppercase={false}>Not Applicable</Badge>}
             {isRegistered && (
               <Badge tone={customer.emailVerified ? "success" : "gold"}>
                 {customer.emailVerified ? "Email verified" : "Email unverified"}
@@ -142,7 +143,7 @@ export default function AdminCustomerDetail({
 
       {error && (
         <div className="border border-ink/20 bg-paper">
-          <StatePanel icon="alert" tone="error" title="Action failed">
+          <StatePanel icon="alert" tone="error" typography="sans" title="Action failed">
             <p>{error}</p>
           </StatePanel>
         </div>
@@ -157,18 +158,18 @@ export default function AdminCustomerDetail({
       {/* Statistics */}
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         <div className="border border-ink/20 bg-paper p-5">
-          <p className="text-xs font-semibold uppercase tracking-widest text-olive">Total orders</p>
-          <p className="mt-2 font-display text-3xl">{customer.totalOrders}</p>
+          <p className={adminType.metricLabel}>Total orders</p>
+          <p className={`mt-2 ${adminType.metricValue}`}>{customer.totalOrders}</p>
         </div>
         <div className="border border-ink/20 bg-paper p-5">
-          <p className="text-xs font-semibold uppercase tracking-widest text-olive">Paid lifetime spend</p>
-          <p className="mt-2 font-display text-3xl">{formatMoney(customer.lifetimeSpentPaise)}</p>
+          <p className={adminType.metricLabel}>Paid lifetime spend</p>
+          <p className={`mt-2 ${adminType.metricValue}`}>{formatMoney(customer.lifetimeSpentPaise)}</p>
         </div>
         <div className="border border-ink/20 bg-paper p-5">
-          <p className="text-xs font-semibold uppercase tracking-widest text-olive">
+          <p className={adminType.metricLabel}>
             {isRegistered ? "Registered on" : "First order"}
           </p>
-          <p className="mt-2 text-lg font-semibold">
+          <p className="mt-2 text-lg font-semibold leading-snug text-ink">
             {isRegistered
               ? customer.registeredAt
                 ? formatOrderDate(customer.registeredAt)
@@ -179,8 +180,8 @@ export default function AdminCustomerDetail({
           </p>
         </div>
         <div className="border border-ink/20 bg-paper p-5">
-          <p className="text-xs font-semibold uppercase tracking-widest text-olive">Most recent order</p>
-          <p className="mt-2 text-lg font-semibold">
+          <p className={adminType.metricLabel}>Most recent order</p>
+          <p className="mt-2 text-lg font-semibold leading-snug text-ink">
             {customer.lastOrderAt ? formatOrderDate(customer.lastOrderAt) : "No orders yet"}
           </p>
         </div>
@@ -190,7 +191,7 @@ export default function AdminCustomerDetail({
       <div className="grid gap-6 lg:grid-cols-2">
         {isRegistered && (
           <section className="space-y-4 border border-ink/20 bg-paper p-5">
-            <h3 className="font-display text-xl">Saved addresses ({customer.savedAddresses.length})</h3>
+            <h3 className={adminType.cardHeading}>Saved addresses ({customer.savedAddresses.length})</h3>
             {customer.savedAddresses.length === 0 ? (
               <p className="text-sm text-ink/70">No saved addresses on this account.</p>
             ) : (
@@ -204,7 +205,7 @@ export default function AdminCustomerDetail({
         )}
 
         <section className={`space-y-4 border border-ink/20 bg-paper p-5 ${isRegistered ? "" : "lg:col-span-2"}`}>
-          <h3 className="font-display text-xl">
+          <h3 className={adminType.cardHeading}>
             {isRegistered ? "Recent shipping addresses" : "Shipping addresses from orders"} ({customer.recentShippingAddresses.length})
           </h3>
           {customer.recentShippingAddresses.length === 0 ? (
@@ -222,9 +223,9 @@ export default function AdminCustomerDetail({
       {/* Order History */}
       <section className="space-y-4 border border-ink/20 bg-paper p-5">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <h3 className="font-display text-xl">Order history ({customer.orders.length})</h3>
+          <h3 className={adminType.cardHeading}>Order history ({customer.orders.length})</h3>
           {!isRegistered && (
-            <p className="text-xs text-ink/65">Guest orders grouped by normalized email; separate from registered accounts.</p>
+            <p className={adminType.meta}>Guest orders grouped by normalized email; separate from registered accounts.</p>
           )}
         </div>
 
@@ -233,14 +234,14 @@ export default function AdminCustomerDetail({
         ) : (
           <>
             <div className="hidden overflow-x-auto sm:block">
-              <table className="w-full border-collapse text-left text-sm">
+              <table className={`w-full border-collapse text-left ${adminType.tableBody}`}>
                 <thead>
-                  <tr className="border-b border-ink/15 text-xs font-semibold uppercase tracking-wider text-ink/75">
-                    <th className="py-2.5 pr-4">Order</th>
-                    <th className="px-4 py-2.5">Placed</th>
-                    <th className="px-4 py-2.5">Order status</th>
-                    <th className="px-4 py-2.5">Payment</th>
-                    <th className="py-2.5 pl-4 text-right">Total</th>
+                  <tr className={adminType.tableHeadRow}>
+                    <th className="whitespace-nowrap py-2.5 pr-4">Order</th>
+                    <th className="whitespace-nowrap px-4 py-2.5">Placed</th>
+                    <th className="whitespace-nowrap px-4 py-2.5">Order status</th>
+                    <th className="whitespace-nowrap px-4 py-2.5">Payment</th>
+                    <th className="whitespace-nowrap py-2.5 pl-4 text-right">Total</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-ink/10">
@@ -256,12 +257,12 @@ export default function AdminCustomerDetail({
                       </td>
                       <td className="px-4 py-3 text-ink/80">{formatOrderDateTime(o.createdAt)}</td>
                       <td className="px-4 py-3">
-                        <Badge tone={orderStatusTone(o.status)}>{formatStatusLabel(o.status)}</Badge>
+                        <Badge tone={orderStatusTone(o.status)} uppercase={false}>{formatStatusLabel(o.status)}</Badge>
                       </td>
                       <td className="px-4 py-3">
-                        <Badge tone={paymentStatusTone(o.paymentStatus)}>{formatStatusLabel(o.paymentStatus)}</Badge>
+                        <Badge tone={paymentStatusTone(o.paymentStatus)} uppercase={false}>{formatStatusLabel(o.paymentStatus)}</Badge>
                       </td>
-                      <td className="py-3 pl-4 text-right font-semibold">{formatMoney(o.totalPaise)}</td>
+                      <td className="py-3 pl-4 text-right font-semibold tabular-nums">{formatMoney(o.totalPaise)}</td>
                     </tr>
                   ))}
                 </tbody>
@@ -278,12 +279,12 @@ export default function AdminCustomerDetail({
                     >
                       {o.orderNumber}
                     </Link>
-                    <span className="font-semibold">{formatMoney(o.totalPaise)}</span>
+                    <span className="font-semibold tabular-nums">{formatMoney(o.totalPaise)}</span>
                   </div>
-                  <p className="text-xs text-ink/70">{formatOrderDateTime(o.createdAt)}</p>
+                  <p className={adminType.meta}>{formatOrderDateTime(o.createdAt)}</p>
                   <div className="flex flex-wrap gap-1.5">
-                    <Badge tone={orderStatusTone(o.status)}>{formatStatusLabel(o.status)}</Badge>
-                    <Badge tone={paymentStatusTone(o.paymentStatus)}>{formatStatusLabel(o.paymentStatus)}</Badge>
+                    <Badge tone={orderStatusTone(o.status)} uppercase={false}>{formatStatusLabel(o.status)}</Badge>
+                    <Badge tone={paymentStatusTone(o.paymentStatus)} uppercase={false}>{formatStatusLabel(o.paymentStatus)}</Badge>
                   </div>
                 </div>
               ))}
@@ -298,6 +299,7 @@ export default function AdminCustomerDetail({
         onClose={() => !submitting && setConfirmOpen(false)}
         title={nextIsActive ? "Reactivate customer account?" : "Deactivate customer account?"}
         maxWidthClass="max-w-md"
+        typography="sans"
       >
         <p className="text-sm leading-6">
           {nextIsActive

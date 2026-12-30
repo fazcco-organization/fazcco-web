@@ -1,4 +1,5 @@
 import { resolveSiteUrl } from "@/config/site";
+import { DEFAULT_STORE_PROFILE } from "@/features/settings/store-profile";
 import { formatMoney } from "@/lib/money";
 
 export type OrderEmailTemplateName = "order_confirmed" | "order_shipped" | "order_delivered";
@@ -38,6 +39,13 @@ export type OrderEmailPayload = {
   trackingUrl?: string | null;
   estimatedDeliveryDate?: string | null;
   siteUrl: string;
+  storeProfile?: {
+    businessName?: string;
+    websiteUrl?: string;
+    supportEmail?: string;
+    supportPhone?: string;
+    businessAddress?: string;
+  };
 };
 
 export type RenderedOrderEmail = {
@@ -149,8 +157,14 @@ function renderEmailShell(opts: {
   eyebrow: string;
   heading: string;
   bodyHtml: string;
+  storeProfile?: OrderEmailPayload["storeProfile"];
 }): string {
   const logoUrl = buildAbsoluteUrl(opts.siteUrl, "/images/fazcco-butterfly.png");
+  const businessName = opts.storeProfile?.businessName?.trim() || DEFAULT_STORE_PROFILE.businessName;
+  const websiteUrl = opts.storeProfile?.websiteUrl?.trim() || DEFAULT_STORE_PROFILE.websiteUrl;
+  const supportEmail = opts.storeProfile?.supportEmail?.trim() || DEFAULT_STORE_PROFILE.supportEmail;
+  const supportPhone = opts.storeProfile?.supportPhone?.trim() || DEFAULT_STORE_PROFILE.supportPhone;
+  const businessAddress = opts.storeProfile?.businessAddress?.trim() || DEFAULT_STORE_PROFILE.businessAddress;
   return `<!DOCTYPE html>
 <html lang="en">
 <head>
@@ -179,8 +193,9 @@ function renderEmailShell(opts: {
           </tr>
           <tr>
             <td style="padding:20px 28px;background-color:#f0e9db;border-top:1px solid #deded4;text-align:center;font-size:12px;line-height:1.5;color:#5c5848;">
-              <div style="font-weight:600;color:#29271d;letter-spacing:0.08em;">FAZCCO SKINCARE</div>
-              <div style="margin-top:4px;">Need help with your order? Reply to this email or visit our website.</div>
+              <div style="font-weight:600;color:#29271d;letter-spacing:0.08em;">${escapeHtml(businessName)} SKINCARE</div>
+              <div style="margin-top:4px;">Need help with your order? Email <a href="mailto:${escapeHtml(supportEmail)}" style="color:#29271d;text-decoration:underline;">${escapeHtml(supportEmail)}</a> or call <a href="tel:${escapeHtml(supportPhone.replace(/[^\d+]/g, ""))}" style="color:#29271d;text-decoration:underline;">${escapeHtml(supportPhone)}</a>.</div>
+              <div style="margin-top:4px;font-size:11px;color:#6f6a58;">${escapeHtml(businessAddress)} · <a href="${escapeHtml(websiteUrl)}" style="color:#5c5848;text-decoration:underline;">${escapeHtml(websiteUrl)}</a></div>
             </td>
           </tr>
         </table>
@@ -298,6 +313,7 @@ export function renderOrderConfirmedEmail(payload: OrderEmailPayload): RenderedO
       eyebrow: "Order Confirmed",
       heading: "Your order is confirmed",
       bodyHtml,
+      storeProfile: payload.storeProfile,
     }),
     textContent: textLines.join("\n"),
   };
@@ -391,6 +407,7 @@ export function renderOrderShippedEmail(payload: OrderEmailPayload): RenderedOrd
       eyebrow: "Order Shipped",
       heading: "Your order is on the way",
       bodyHtml,
+      storeProfile: payload.storeProfile,
     }),
     textContent: textLines.join("\n"),
   };
@@ -449,6 +466,7 @@ export function renderOrderDeliveredEmail(payload: OrderEmailPayload): RenderedO
       eyebrow: "Order Delivered",
       heading: "Your order has arrived",
       bodyHtml,
+      storeProfile: payload.storeProfile,
     }),
     textContent: textLines.join("\n"),
   };

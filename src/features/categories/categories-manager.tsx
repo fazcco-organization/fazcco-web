@@ -7,6 +7,7 @@ import Badge from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { CheckboxField, SelectField, TextAreaField, TextField } from "@/components/ui/fields";
 import { ConfirmDialog, Modal } from "@/components/ui/modal";
+import { adminType } from "@/features/admin/typography";
 import MediaPickerModal from "@/features/media/components/media-picker-modal";
 import type { AdminCategoryDto, CategoryListResult, MediaPickerOption } from "./service";
 
@@ -337,7 +338,7 @@ export default function CategoriesManager({
       {/* Listing */}
       {data.items.length === 0 ? (
         <div className="border border-ink/20 bg-paper">
-          <StatePanel icon="package" title="No categories found" className="py-10">
+          <StatePanel icon="package" typography="sans" title="No categories found" className="py-10">
             <p>
               {query.trim() || statusFilter !== "all"
                 ? "Try clearing your search or status filter."
@@ -349,15 +350,15 @@ export default function CategoriesManager({
         <>
           {/* Desktop table */}
           <div className="hidden overflow-x-auto border border-ink/20 bg-paper md:block">
-            <table className="w-full border-collapse text-left text-sm">
+            <table className={`w-full border-collapse text-left ${adminType.tableBody}`}>
               <thead>
-                <tr className="border-b border-ink/15 text-xs font-semibold uppercase tracking-widest text-ink/75">
-                  <th className="px-4 py-3">Order</th>
-                  <th className="px-4 py-3">Category</th>
-                  <th className="px-4 py-3">Slug</th>
-                  <th className="px-4 py-3">Products</th>
-                  <th className="px-4 py-3">Status</th>
-                  {canWrite && <th className="px-4 py-3 text-right">Actions</th>}
+                <tr className={adminType.tableHeadRow}>
+                  <th className="whitespace-nowrap px-4 py-3">Order</th>
+                  <th className="whitespace-nowrap px-4 py-3">Category</th>
+                  <th className="whitespace-nowrap px-4 py-3">Slug</th>
+                  <th className="whitespace-nowrap px-4 py-3 text-right">Products</th>
+                  <th className="whitespace-nowrap px-4 py-3">Status</th>
+                  {canWrite && <th className="whitespace-nowrap px-4 py-3 text-right">Actions</th>}
                 </tr>
               </thead>
               <tbody className="divide-y divide-ink/10">
@@ -417,9 +418,9 @@ export default function CategoriesManager({
                       </div>
                     </td>
                     <td className="px-4 py-3 font-mono text-xs text-ink/80">{cat.slug}</td>
-                    <td className="px-4 py-3 tabular-nums">{cat.productCount}</td>
+                    <td className="px-4 py-3 text-right tabular-nums">{cat.productCount}</td>
                     <td className="px-4 py-3">
-                      <Badge tone={cat.isActive ? "success" : "neutral"}>
+                      <Badge tone={cat.isActive ? "success" : "neutral"} uppercase={false}>
                         {cat.isActive ? "Active" : "Inactive"}
                       </Badge>
                     </td>
@@ -471,7 +472,7 @@ export default function CategoriesManager({
                     <p className="font-semibold">{cat.name}</p>
                     <p className="font-mono text-xs text-ink/70">{cat.slug}</p>
                   </div>
-                  <Badge tone={cat.isActive ? "success" : "neutral"}>
+                  <Badge tone={cat.isActive ? "success" : "neutral"} uppercase={false}>
                     {cat.isActive ? "Active" : "Inactive"}
                   </Badge>
                 </div>
@@ -557,6 +558,7 @@ export default function CategoriesManager({
         onClose={() => !saving && setModalOpen(false)}
         title={editing ? `Edit ${editing.name}` : "New Category"}
         maxWidthClass="max-w-xl"
+        typography="sans"
       >
         <form onSubmit={handleSave} noValidate className="grid gap-4">
           {formError && (
@@ -619,7 +621,7 @@ export default function CategoriesManager({
             />
 
             <div>
-              <span className="mb-1.5 block text-xs font-semibold uppercase tracking-widest text-ink/75">
+              <span className="mb-1.5 block text-sm font-semibold text-ink">
                 Category image
               </span>
               <div className="flex items-center gap-3 border border-ink/20 bg-paper p-2.5">
@@ -632,7 +634,7 @@ export default function CategoriesManager({
                     className="size-11 shrink-0 object-cover"
                   />
                 ) : (
-                  <div className="grid size-11 shrink-0 place-items-center border border-dashed border-ink/25 text-[10px] text-ink/55">
+                  <div className="grid size-11 shrink-0 place-items-center border border-dashed border-ink/25 text-xs text-ink/55">
                     None
                   </div>
                 )}
@@ -730,6 +732,7 @@ export default function CategoriesManager({
         }
         confirmLabel={statusTarget?.isActive ? "Deactivate" : "Activate"}
         busy={actionBusy}
+        typography="sans"
       />
 
       {/* Delete Confirmation */}
@@ -741,6 +744,7 @@ export default function CategoriesManager({
         description={`Are you sure you want to permanently delete "${deleteTarget?.name}"? This cannot be undone.`}
         confirmLabel="Delete"
         busy={actionBusy}
+        typography="sans"
       />
 
       <MediaPickerModal

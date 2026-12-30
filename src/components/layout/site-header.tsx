@@ -5,10 +5,17 @@ import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
 import BrandLogo from "@/components/ui/brand-logo";
 import Icon from "@/components/ui/icon";
-import { navLinks } from "@/config/site";
 import { useBag } from "@/features/cart/bag-context";
+import {
+  DEFAULT_SITE_NAVIGATION_CONFIG,
+  type NavLinkItem,
+} from "@/features/cms/site-config";
 
-export default function SiteHeader() {
+export default function SiteHeader({
+  links = DEFAULT_SITE_NAVIGATION_CONFIG.headerLinks,
+}: {
+  links?: NavLinkItem[];
+}) {
   const pathname = usePathname();
   const isHome = pathname === "/";
   const [menuOpen, setMenuOpen] = useState(false);
@@ -23,6 +30,12 @@ export default function SiteHeader() {
 
   const iconBtn = "grid size-11 place-items-center";
   const showCount = hydrated && count > 0;
+  const activeLinks = links.filter((l) => l.enabled);
+  const mobileLinks: { href: string; label: string; isExternal?: boolean }[] = [
+    ...activeLinks,
+    { href: "/account", label: "Your account" },
+    { href: "/track-order", label: "Track an order" },
+  ];
 
   return (
     <header
@@ -46,9 +59,28 @@ export default function SiteHeader() {
           </Link>
         </div>
         <nav aria-label="Main navigation" className="hidden items-center gap-3 text-sm font-medium tracking-[0.01em] md:flex lg:gap-7">
-          {navLinks.map((l) => (
-            <Link key={l.href} href={l.href} className="inline-flex min-h-11 shrink-0 items-center hover:underline" aria-current={pathname === l.href ? "page" : undefined}>{l.label}</Link>
-          ))}
+          {activeLinks.map((l) =>
+            l.isExternal ? (
+              <a
+                key={l.id}
+                href={l.href}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex min-h-11 shrink-0 items-center hover:underline"
+              >
+                {l.label}
+              </a>
+            ) : (
+              <Link
+                key={l.id}
+                href={l.href}
+                className="inline-flex min-h-11 shrink-0 items-center hover:underline"
+                aria-current={pathname === l.href ? "page" : undefined}
+              >
+                {l.label}
+              </Link>
+            ),
+          )}
         </nav>
         <Link href="/" aria-label="FAZCCO home" className="inline-flex min-h-11 items-center justify-center md:hidden">
           <BrandLogo orientation="stacked" size="sm" priority />
@@ -63,9 +95,29 @@ export default function SiteHeader() {
         </div>
       </div>
       <nav id="mobile-nav" aria-label="Mobile navigation" hidden={!menuOpen} className="absolute top-[calc(100%+5px)] w-full rounded-xl border border-ink/15 bg-paper px-5 py-2 text-olive shadow-lg md:hidden">
-        {[...navLinks, { href: "/account", label: "Your account" }, { href: "/track-order", label: "Track an order" }].map((l) => (
-          <Link key={l.href} href={l.href} onClick={() => setMenuOpen(false)} className="flex min-h-11 items-center">{l.label}</Link>
-        ))}
+        {mobileLinks.map((l) =>
+          l.isExternal ? (
+            <a
+              key={l.href}
+              href={l.href}
+              target="_blank"
+              rel="noopener noreferrer"
+              onClick={() => setMenuOpen(false)}
+              className="flex min-h-11 items-center"
+            >
+              {l.label}
+            </a>
+          ) : (
+            <Link
+              key={l.href}
+              href={l.href}
+              onClick={() => setMenuOpen(false)}
+              className="flex min-h-11 items-center"
+            >
+              {l.label}
+            </Link>
+          ),
+        )}
       </nav>
     </header>
   );

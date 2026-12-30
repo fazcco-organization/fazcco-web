@@ -3,6 +3,7 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import BrandLogo from "@/components/ui/brand-logo";
 import AdminLoginForm from "@/features/admin/admin-login-form";
+import { adminType } from "@/features/admin/typography";
 import { getCurrentAdmin } from "@/lib/auth/admin-auth";
 import { isDatabaseConfigured } from "@/lib/db";
 
@@ -33,9 +34,9 @@ export default async function AdminLoginPage() {
           <Link href="/" className="inline-flex items-center text-ink">
             <BrandLogo orientation="horizontal" size="lg" />
           </Link>
-          <p className="mt-4 text-xs font-semibold uppercase tracking-[.2em] text-olive">Admin Console</p>
-          <h1 className="mt-2 font-display text-4xl leading-tight tracking-[-.03em]">Sign in</h1>
-          <p className="mt-2 text-sm leading-6 text-ink/80">
+          <p className={`mt-4 ${adminType.eyebrow}`}>Admin Console</p>
+          <h1 className={`mt-2 ${adminType.pageTitle}`}>Sign in</h1>
+          <p className={adminType.pageSubtitle}>
             Authorized staff only. Sign in with your administrator credentials.
           </p>
         </div>

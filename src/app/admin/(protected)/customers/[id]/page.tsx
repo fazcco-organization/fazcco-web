@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { Breadcrumbs, StatePanel } from "@/components/shared/states";
 import AdminUnauthorized from "@/features/admin/admin-unauthorized";
+import { adminType } from "@/features/admin/typography";
 import { getAdminCustomerDetail, type AdminCustomerDetailDto } from "@/features/customers/admin-service";
 import AdminCustomerDetail from "@/features/customers/components/admin-customer-detail";
 import { requireAdmin } from "@/lib/auth/admin-auth";
@@ -49,12 +50,12 @@ export default async function AdminCustomerDetailPage({ params }: { params: Para
             { label: customer?.name ?? "Details" },
           ]}
         />
-        <h1 className="font-display text-4xl leading-tight tracking-[-.03em] sm:text-5xl">Customer details</h1>
+        <h1 className={adminType.pageTitle}>Customer details</h1>
       </div>
 
       {dbUnavailable || !customer ? (
         <div className="border border-ink/20 bg-paper">
-          <StatePanel icon="alert" tone="error" title="Database unavailable">
+          <StatePanel icon="alert" tone="error" typography="sans" title="Database unavailable">
             <p>Customer details could not be loaded right now. Please try again in a few moments.</p>
           </StatePanel>
         </div>

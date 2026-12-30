@@ -16,12 +16,18 @@ export default function PurchasePanel({ product }: { product: Product }) {
   const router = useRouter();
   const [variantId, setVariantId] = useState(defaultVariant(product).id);
   const [quantity, setQuantity] = useState(1);
+  const [addedNotice, setAddedNotice] = useState(false);
   const variant = product.variants.find((v) => v.id === variantId) ?? defaultVariant(product);
 
   return (
     <div>
-      <p className="mt-5 text-xl"><Price pricePaise={variant.pricePaise} salePricePaise={variant.salePricePaise} /></p>
-      <p className="mt-1 text-sm">Price shown is confirmed again at checkout.</p>
+      <div className="mt-5 flex flex-wrap items-baseline gap-x-4 gap-y-1">
+        <p className="text-xl"><Price pricePaise={variant.pricePaise} salePricePaise={variant.salePricePaise} /></p>
+        <p className={`text-xs font-semibold uppercase tracking-[.14em] ${variant.inStock ? "text-success" : "text-error"}`}>
+          {variant.inStock ? "In stock" : "Currently out of stock"}
+        </p>
+      </div>
+      <p className="mt-1 text-sm text-ink/75">Price shown is confirmed again at checkout.</p>
       {product.variants.length > 1 && (
         <fieldset className="mt-6">
           <legend className="mb-2 text-sm font-semibold">Size</legend>
@@ -41,6 +47,7 @@ export default function PurchasePanel({ product }: { product: Product }) {
           disabled={!variant.inStock}
           onClick={() => {
             bag.add(toBagLine(product, variant), quantity);
+            setAddedNotice(true);
             bag.openDrawer();
           }}
         >
@@ -56,6 +63,9 @@ export default function PurchasePanel({ product }: { product: Product }) {
           Buy now <Icon name="arrow" />
         </Button>
       </div>
+      <p aria-live="polite" className="mt-2 min-h-5 text-xs font-medium text-success">
+        {addedNotice ? `Added ${quantity} × ${product.name} (${variant.label}) to your bag.` : ""}
+      </p>
     </div>
   );
 }

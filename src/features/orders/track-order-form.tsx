@@ -3,6 +3,10 @@
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { TextField } from "@/components/ui/fields";
+import OrderTimeline, {
+  mapOrderStatusToStageIndex,
+  TERMINAL_ORDER_STATUSES,
+} from "@/features/orders/order-timeline";
 import { formatMoney } from "@/lib/money";
 
 type TrackedOrder = {
@@ -104,6 +108,16 @@ export default function TrackOrderForm({ initialOrderNumber = "" }: { initialOrd
             <p className="mt-1">
               Destination: {order.destination.city}, {order.destination.stateName}
             </p>
+          )}
+          {TERMINAL_ORDER_STATUSES.has(order.status.toLowerCase()) ? (
+            <div role="status" className="mt-4 border border-error/30 bg-error/5 p-3 text-xs leading-5 text-error">
+              This order is marked as <strong>{order.status.replace(/_/g, " ")}</strong>. If you need assistance, please reach out via our Contact page with your order number.
+            </div>
+          ) : (
+            <div className="mt-4 border-t border-ink/15 pt-4">
+              <p className="mb-3 text-xs font-semibold uppercase tracking-widest text-olive">Order Progress</p>
+              <OrderTimeline current={mapOrderStatusToStageIndex(order.status, order.paymentStatus)} />
+            </div>
           )}
           {(order.courierName || order.trackingId || order.trackingUrl || order.estimatedDeliveryDate) && (
             <div className="mt-4 space-y-1 border-t border-ink/15 pt-3">

@@ -11,9 +11,20 @@ const tones = {
 
 export type BadgeTone = keyof typeof tones;
 
-export default function Badge({ tone = "neutral", className = "", children }: { tone?: BadgeTone; className?: string; children: ReactNode }) {
+export default function Badge({
+  tone = "neutral",
+  uppercase = true,
+  className = "",
+  children,
+}: {
+  tone?: BadgeTone;
+  uppercase?: boolean;
+  className?: string;
+  children: ReactNode;
+}) {
+  const caseClasses = uppercase ? "uppercase tracking-widest" : "whitespace-nowrap tracking-[0.01em] leading-none";
   return (
-    <span className={`inline-flex items-center px-2.5 py-1 text-xs font-semibold uppercase tracking-widest ${tones[tone]} ${className}`}>
+    <span className={`inline-flex items-center px-2.5 py-1 text-xs font-semibold ${caseClasses} ${tones[tone]} ${className}`}>
       {children}
     </span>
   );

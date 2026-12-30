@@ -2,7 +2,8 @@ import "server-only";
 import { classifyDbError, isDatabaseConfigured } from "@/lib/db";
 import { areDevFixturesAllowed } from "@/lib/env";
 import { getActiveProductBySlugRepo, getFeaturedProductsRepo, listActiveCategoriesRepo, listActiveProductsRepo } from "./repository";
-import type { Category, DataResult, Product } from "./types";
+import { defaultVariant, effectivePrice, type Category, type DataResult, type Product } from "./types";
+import type { ProductSortOption } from "./sort";
 
 /**
  * Single storefront catalogue data entry point.
@@ -56,6 +57,7 @@ export type ProductPage = { items: Product[]; total: number; page: number; pageS
 export async function listProducts(opts: {
   categorySlug?: string;
   query?: string;
+  sort?: ProductSortOption;
   page?: number;
   pageSize?: number;
 }): Promise<DataResult<ProductPage & { catalogueEmpty: boolean }>> {
@@ -76,14 +78,27 @@ export async function listProducts(opts: {
       (!opts.categorySlug || p.categorySlug === opts.categorySlug) &&
       (!q || `${p.name} ${p.step} ${p.categoryName} ${p.description}`.toLowerCase().includes(q)),
   );
+  const sort = opts.sort ?? "featured";
+  const sorted = [...filtered].sort((a, b) => {
+    if (sort === "price_asc") {
+      return effectivePrice(defaultVariant(a)) - effectivePrice(defaultVariant(b));
+    }
+    if (sort === "price_desc") {
+      return effectivePrice(defaultVariant(b)) - effectivePrice(defaultVariant(a));
+    }
+    if (sort === "name_asc") {
+      return a.name.localeCompare(b.name);
+    }
+    return 0;
+  });
   const pageSize = opts.pageSize ?? 12;
   const page = Math.max(1, opts.page ?? 1);
   return {
     status: "ok",
     source: "fixtures",
     data: {
-      items: filtered.slice((page - 1) * pageSize, page * pageSize),
-      total: filtered.length,
+      items: sorted.slice((page - 1) * pageSize, page * pageSize),
+      total: sorted.length,
       page,
       pageSize,
       catalogueEmpty: all.length === 0,

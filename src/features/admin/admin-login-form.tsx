@@ -94,7 +94,7 @@ export default function AdminLoginForm() {
             onClick={() => setShowPassword((prev) => !prev)}
             aria-pressed={showPassword}
             aria-label={showPassword ? "Hide password" : "Show password"}
-            className="inline-flex min-h-8 items-center px-1 text-xs font-semibold uppercase tracking-widest text-olive underline hover:text-ink"
+            className="inline-flex min-h-8 items-center px-1 text-xs font-semibold text-olive underline hover:text-ink"
           >
             {showPassword ? "Hide" : "Show"}
           </button>

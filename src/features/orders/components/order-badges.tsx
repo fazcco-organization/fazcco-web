@@ -34,7 +34,8 @@ export function paymentStatusTone(status: PaymentStatus): BadgeTone {
 }
 
 export function formatStatusLabel(value: string): string {
-  return value.replaceAll("_", " ");
+  const text = value.replaceAll("_", " ").trim();
+  return text ? text.charAt(0).toUpperCase() + text.slice(1) : "";
 }
 
 export function formatOrderDate(value: Date | string): string {

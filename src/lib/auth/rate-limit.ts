@@ -1,4 +1,4 @@
-import { eq, sql } from "drizzle-orm";
+import { eq, lte, sql } from "drizzle-orm";
 import { getDb, type FazccoDb } from "@/lib/db";
 import { rateLimits } from "@/lib/db/schema";
 import { RateLimitError } from "@/lib/errors";
@@ -57,4 +57,48 @@ export async function enforceRateLimit(opts: RateLimitOptions): Promise<void> {
   if (!res.allowed) {
     throw new RateLimitError(res.retryAfterSeconds);
   }
+}
+
+export const DEFAULT_RATE_LIMIT_CLEANUP_BATCH_SIZE = 500;
+export const MAX_RATE_LIMIT_CLEANUP_BATCH_SIZE = 2000;
+
+export type CleanupExpiredRateLimitsOptions = {
+  batchSize?: number;
+  now?: Date;
+  db?: FazccoDb;
+};
+
+export type CleanupExpiredRateLimitsResult = {
+  deletedCount: number;
+  hasMore: boolean;
+};
+
+/**
+ * Deletes a bounded batch of expired rate-limit buckets using `idx_rate_limits_expires`
+ * (`window_expires_at <= now`). Repeated invocations safely drain remaining expired rows
+ * without unbounded table locks.
+ */
+export async function cleanupExpiredRateLimits(
+  opts: CleanupExpiredRateLimitsOptions = {},
+): Promise<CleanupExpiredRateLimitsResult> {
+  const db = opts.db ?? getDb();
+  const now = opts.now ?? new Date();
+  const batchSize = Math.max(
+    1,
+    Math.min(
+      MAX_RATE_LIMIT_CLEANUP_BATCH_SIZE,
+      Math.floor(opts.batchSize ?? DEFAULT_RATE_LIMIT_CLEANUP_BATCH_SIZE),
+    ),
+  );
+
+  const [result] = await db
+    .delete(rateLimits)
+    .where(lte(rateLimits.windowExpiresAt, now))
+    .limit(batchSize);
+
+  const deletedCount = Number(result?.affectedRows ?? 0);
+  return {
+    deletedCount,
+    hasMore: deletedCount >= batchSize,
+  };
 }

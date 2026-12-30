@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { Breadcrumbs, StatePanel } from "@/components/shared/states";
 import AdminUnauthorized from "@/features/admin/admin-unauthorized";
+import { adminType } from "@/features/admin/typography";
 import { listMediaPickerOptions, type MediaPickerOption } from "@/features/categories/service";
 import {
   getAdminProductDetail,
@@ -63,14 +64,14 @@ export default async function AdminEditProductPage({ params }: { params: Params 
             { label: product?.name ?? "Product" },
           ]}
         />
-        <h1 className="font-display text-4xl leading-tight tracking-[-.03em] sm:text-5xl">
+        <h1 className={adminType.pageTitle}>
           {product?.name ?? "Product"}
         </h1>
       </div>
 
       {dbUnavailable || !product ? (
         <div className="border border-ink/20 bg-paper">
-          <StatePanel icon="alert" tone="error" title="Database unavailable">
+          <StatePanel icon="alert" tone="error" typography="sans" title="Database unavailable">
             <p>Product details could not be loaded right now. Please try again in a few moments.</p>
           </StatePanel>
         </div>

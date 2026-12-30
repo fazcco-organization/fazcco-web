@@ -107,7 +107,7 @@ export default function MediaPickerModal({
   const selectedSet = new Set(selectedAssetIds);
 
   return (
-    <Modal open={open} onClose={onClose} title={title} maxWidthClass="max-w-3xl">
+    <Modal open={open} onClose={onClose} title={title} maxWidthClass="max-w-3xl" typography="sans">
       <div className="space-y-4">
         <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
           <div
@@ -206,7 +206,7 @@ export default function MediaPickerModal({
                       className="object-cover"
                     />
                     {isSelected && (
-                      <span className="absolute top-1.5 right-1.5 bg-olive px-1.5 py-0.5 text-[10px] font-semibold uppercase text-white">
+                      <span className="absolute top-1.5 right-1.5 bg-olive px-2 py-0.5 text-xs font-semibold text-white">
                         Selected
                       </span>
                     )}
@@ -215,7 +215,7 @@ export default function MediaPickerModal({
                     <p className="truncate text-xs font-medium text-ink">
                       {asset.altText || asset.providerPublicId}
                     </p>
-                    <p className="text-[11px] text-ink/65">
+                    <p className="text-xs text-ink/70">
                       {asset.width ?? "?"}×{asset.height ?? "?"} · {formatBytes(asset.bytes)}
                     </p>
                   </div>

@@ -8,6 +8,7 @@ import type { OrderStatus, PaymentStatus } from "@/lib/db/schema";
 import { formatMoney } from "@/lib/money";
 import type { AdminDashboardData } from "./dashboard";
 import { getPermittedAdminSections } from "./sections";
+import { adminType } from "./typography";
 
 function orderStatusTone(status: OrderStatus): BadgeTone {
   switch (status) {
@@ -41,7 +42,8 @@ function paymentStatusTone(status: PaymentStatus): BadgeTone {
 }
 
 function formatStatusLabel(value: string): string {
-  return value.replaceAll("_", " ");
+  const text = value.replaceAll("_", " ").trim();
+  return text ? text.charAt(0).toUpperCase() + text.slice(1) : "";
 }
 
 function formatOrderDate(value: Date | string): string {
@@ -92,22 +94,22 @@ export default function AdminDashboardView({
     <div className="space-y-10">
       <div>
         <Breadcrumbs items={[{ label: "Dashboard" }]} />
-        <h1 className="font-display text-4xl leading-tight tracking-[-.03em] sm:text-5xl">Dashboard</h1>
-        <p className="mt-2 text-sm text-ink/80">
+        <h1 className={adminType.pageTitle}>Dashboard</h1>
+        <p className={adminType.pageSubtitle}>
           Signed in as <span className="font-semibold text-ink">{admin.name}</span>. Live store overview in INR.
         </p>
       </div>
 
       {/* A. Order & Revenue Metrics */}
       <section aria-labelledby="orders-metrics-heading">
-        <h2 id="orders-metrics-heading" className="mb-3 font-display text-2xl">
+        <h2 id="orders-metrics-heading" className={`mb-3 ${adminType.sectionHeading}`}>
           Orders &amp; Revenue
         </h2>
         <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-4">
           {orderCards.map((card) => (
             <li key={card.label} className="min-w-0 border border-ink/20 bg-paper p-4">
-              <p className="text-xs font-semibold uppercase tracking-widest text-ink/75">{card.label}</p>
-              <p className="mt-3 font-display text-3xl tabular-nums">{card.value}</p>
+              <p className={adminType.metricLabel}>{card.label}</p>
+              <p className={`mt-2.5 ${adminType.metricValue}`}>{card.value}</p>
             </li>
           ))}
         </ul>
@@ -115,14 +117,14 @@ export default function AdminDashboardView({
 
       {/* B. Inventory Overview */}
       <section aria-labelledby="inventory-overview-heading">
-        <h2 id="inventory-overview-heading" className="mb-3 font-display text-2xl">
+        <h2 id="inventory-overview-heading" className={`mb-3 ${adminType.sectionHeading}`}>
           Inventory Overview
         </h2>
         <ul className="grid grid-cols-2 gap-3 xl:grid-cols-4">
           {inventoryCards.map((card) => (
             <li key={card.label} className="min-w-0 border border-ink/20 bg-paper p-4">
-              <p className="text-xs font-semibold uppercase tracking-widest text-ink/75">{card.label}</p>
-              <p className="mt-3 font-display text-3xl tabular-nums">{card.value}</p>
+              <p className={adminType.metricLabel}>{card.label}</p>
+              <p className={`mt-2.5 ${adminType.metricValue}`}>{card.value}</p>
             </li>
           ))}
         </ul>
@@ -136,7 +138,7 @@ export default function AdminDashboardView({
       {/* C. Recent Orders */}
       <section aria-labelledby="recent-orders-heading">
         <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-          <h2 id="recent-orders-heading" className="font-display text-2xl">
+          <h2 id="recent-orders-heading" className={adminType.sectionHeading}>
             Recent Orders
           </h2>
           {canAccessPermissions(admin, ["orders:read"]) && (
@@ -148,7 +150,7 @@ export default function AdminDashboardView({
 
         {data.recentOrders.length === 0 ? (
           <div className="border border-ink/20 bg-paper">
-            <StatePanel icon="package" title="No orders yet" className="py-10">
+            <StatePanel icon="package" typography="sans" title="No orders yet" className="py-10">
               <p>Customer orders will appear here once checkout orders are placed.</p>
             </StatePanel>
           </div>
@@ -156,15 +158,15 @@ export default function AdminDashboardView({
           <>
             {/* Desktop table */}
             <div className="hidden overflow-x-auto border border-ink/20 bg-paper md:block">
-              <table className="w-full border-collapse text-left text-sm">
+              <table className={`w-full border-collapse text-left ${adminType.tableBody}`}>
                 <thead>
-                  <tr className="border-b border-ink/15 text-xs font-semibold uppercase tracking-widest text-ink/75">
-                    <th className="px-4 py-3">Order</th>
-                    <th className="px-4 py-3">Date</th>
-                    <th className="px-4 py-3">Customer</th>
-                    <th className="px-4 py-3">Total</th>
-                    <th className="px-4 py-3">Payment</th>
-                    <th className="px-4 py-3">Status</th>
+                  <tr className={adminType.tableHeadRow}>
+                    <th className="whitespace-nowrap px-4 py-3">Order</th>
+                    <th className="whitespace-nowrap px-4 py-3">Date</th>
+                    <th className="whitespace-nowrap px-4 py-3">Customer</th>
+                    <th className="whitespace-nowrap px-4 py-3 text-right">Total</th>
+                    <th className="whitespace-nowrap px-4 py-3">Payment</th>
+                    <th className="whitespace-nowrap px-4 py-3">Status</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-ink/10">
@@ -173,12 +175,16 @@ export default function AdminDashboardView({
                       <td className="px-4 py-3 font-semibold">{order.orderNumber}</td>
                       <td className="px-4 py-3 text-ink/80">{formatOrderDate(order.createdAt)}</td>
                       <td className="px-4 py-3">{order.customerDisplayName}</td>
-                      <td className="px-4 py-3 tabular-nums font-medium">{formatMoney(order.totalPaise)}</td>
+                      <td className="px-4 py-3 text-right font-medium tabular-nums">{formatMoney(order.totalPaise)}</td>
                       <td className="px-4 py-3">
-                        <Badge tone={paymentStatusTone(order.paymentStatus)}>{formatStatusLabel(order.paymentStatus)}</Badge>
+                        <Badge tone={paymentStatusTone(order.paymentStatus)} uppercase={false}>
+                          {formatStatusLabel(order.paymentStatus)}
+                        </Badge>
                       </td>
                       <td className="px-4 py-3">
-                        <Badge tone={orderStatusTone(order.status)}>{formatStatusLabel(order.status)}</Badge>
+                        <Badge tone={orderStatusTone(order.status)} uppercase={false}>
+                          {formatStatusLabel(order.status)}
+                        </Badge>
                       </td>
                     </tr>
                   ))}
@@ -193,14 +199,18 @@ export default function AdminDashboardView({
                   <div className="flex items-start justify-between gap-2">
                     <div>
                       <p className="font-semibold">{order.orderNumber}</p>
-                      <p className="text-xs text-ink/70">{formatOrderDate(order.createdAt)}</p>
+                      <p className={adminType.meta}>{formatOrderDate(order.createdAt)}</p>
                     </div>
-                    <p className="font-display text-lg tabular-nums">{formatMoney(order.totalPaise)}</p>
+                    <p className="text-base font-semibold tabular-nums">{formatMoney(order.totalPaise)}</p>
                   </div>
                   <p className="mt-2 text-sm text-ink/85">{order.customerDisplayName}</p>
                   <div className="mt-3 flex flex-wrap gap-2">
-                    <Badge tone={paymentStatusTone(order.paymentStatus)}>{formatStatusLabel(order.paymentStatus)}</Badge>
-                    <Badge tone={orderStatusTone(order.status)}>{formatStatusLabel(order.status)}</Badge>
+                    <Badge tone={paymentStatusTone(order.paymentStatus)} uppercase={false}>
+                      {formatStatusLabel(order.paymentStatus)}
+                    </Badge>
+                    <Badge tone={orderStatusTone(order.status)} uppercase={false}>
+                      {formatStatusLabel(order.status)}
+                    </Badge>
                   </div>
                 </li>
               ))}
@@ -212,7 +222,7 @@ export default function AdminDashboardView({
       {/* D. Quick Actions */}
       {quickActions.length > 0 && (
         <section aria-labelledby="quick-actions-heading">
-          <h2 id="quick-actions-heading" className="mb-3 font-display text-2xl">
+          <h2 id="quick-actions-heading" className={`mb-3 ${adminType.sectionHeading}`}>
             Quick Actions
           </h2>
           <div className="flex flex-wrap gap-3">
@@ -227,7 +237,7 @@ export default function AdminDashboardView({
 
       {/* Available Modules */}
       <section aria-labelledby="modules-heading">
-        <h2 id="modules-heading" className="mb-3 font-display text-2xl">
+        <h2 id="modules-heading" className={`mb-3 ${adminType.sectionHeading}`}>
           Available Modules
         </h2>
         <ul className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">

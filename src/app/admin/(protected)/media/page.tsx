@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { Breadcrumbs, StatePanel } from "@/components/shared/states";
 import AdminUnauthorized from "@/features/admin/admin-unauthorized";
 import { canAccessPermissions } from "@/features/admin/sections";
+import { adminType } from "@/features/admin/typography";
 import MediaLibraryManager from "@/features/media/components/media-library-manager";
 import { listMediaAssets, type MediaListResult } from "@/features/media/service";
 import { requireAdmin } from "@/lib/auth/admin-auth";
@@ -34,15 +35,15 @@ export default async function AdminMediaPage() {
     <div className="space-y-6">
       <div>
         <Breadcrumbs items={[{ href: "/admin", label: "Dashboard" }, { label: "Media" }]} />
-        <h1 className="font-display text-4xl leading-tight tracking-[-.03em] sm:text-5xl">Media Library</h1>
-        <p className="mt-2 text-sm text-ink/80">
+        <h1 className={adminType.pageTitle}>Media Library</h1>
+        <p className={adminType.pageSubtitle}>
           Upload, inspect, and manage Cloudinary product and editorial images.
         </p>
       </div>
 
       {dbUnavailable || !initialData ? (
         <div className="border border-ink/20 bg-paper">
-          <StatePanel icon="alert" tone="error" title="Database unavailable">
+          <StatePanel icon="alert" tone="error" typography="sans" title="Database unavailable">
             <p>Media assets could not be loaded right now. Please try again in a few moments.</p>
           </StatePanel>
         </div>
