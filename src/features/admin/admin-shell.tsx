@@ -37,7 +37,7 @@ export default function AdminShell({ admin, children }: { admin: SafeAdminDto; c
     <div className="min-h-dvh bg-linen text-ink lg:flex lg:h-dvh lg:overflow-hidden">
       <AdminNav admin={admin} mobileOpen={mobileOpen} onCloseMobile={() => setMobileOpen(false)} />
 
-      <div className="flex min-w-0 flex-1 flex-col lg:h-dvh lg:overflow-y-auto">
+      <div data-scroll-container="main" className="flex min-w-0 flex-1 flex-col lg:h-dvh lg:overflow-y-auto">
         <header className="sticky top-0 z-20 flex h-16 shrink-0 items-center justify-between gap-3 border-b border-ink/15 bg-paper/95 px-4 backdrop-blur-sm sm:px-8 lg:px-10">
           <div className="flex min-w-0 items-center gap-3">
             <button

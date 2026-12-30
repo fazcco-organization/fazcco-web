@@ -1,5 +1,6 @@
 import type { Metadata, Viewport } from "next";
 import { Bodoni_Moda, Cinzel, Manrope, Playfair_Display } from "next/font/google";
+import ScrollToTop from "@/components/shared/scroll-to-top";
 import { siteConfig } from "@/config/site";
 import "./globals.css";
 
@@ -21,7 +22,10 @@ export const viewport: Viewport = { width: "device-width", initialScale: 1, them
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
     <html lang="en" className={`${sans.variable} ${display.variable} ${editorial.variable} ${brand.variable}`}>
-      <body className="font-sans antialiased">{children}</body>
+      <body className="font-sans antialiased">
+        {children}
+        <ScrollToTop />
+      </body>
     </html>
   );
 }
