@@ -1,7 +1,13 @@
 import { and, asc, desc, eq, inArray, like, or, sql } from "drizzle-orm";
 import { getDb, type DbExecutor, type FazccoDb } from "@/lib/db";
 import { categories, inventory, mediaAssets, productCategories, productImages, products, productVariants } from "@/lib/db/schema";
+import {
+  parseProductFaqsJson,
+  parseProductHowToUseJson,
+  parseProductIngredientsJson,
+} from "./supplementary";
 import type { Category, PackStyle, Product, ProductImage, ProductVariant } from "./types";
+import type { ProductSortOption } from "./sort";
 
 const VALID_PACK_STYLES = new Set<PackStyle>(["box", "creamBox", "sachet", "jar", "pump", "dropper"]);
 
@@ -133,6 +139,10 @@ async function hydrateProducts(productRows: (typeof products.$inferSelect)[], db
       categoryName: cat.name,
       step: p.stepLabel,
       description: p.description,
+      ingredients: parseProductIngredientsJson(p.ingredientsJson),
+      howToUse: parseProductHowToUseJson(p.howToUseJson),
+      additionalInfo: p.additionalInfo ?? null,
+      faqs: parseProductFaqsJson(p.faqsJson),
       packStyle: toPackStyle(p.packStyle),
       tint: p.tint,
       images: imagesByProduct.get(p.id) ?? [],
@@ -152,7 +162,7 @@ export async function listActiveCategoriesRepo(db: FazccoDb = getDb()): Promise<
 }
 
 export async function listActiveProductsRepo(
-  opts: { categorySlug?: string; query?: string; page?: number; pageSize?: number },
+  opts: { categorySlug?: string; query?: string; sort?: ProductSortOption; page?: number; pageSize?: number },
   db: FazccoDb = getDb(),
 ): Promise<{ items: Product[]; total: number; page: number; pageSize: number; catalogueEmpty: boolean }> {
   const pageSize = Math.max(1, Math.min(48, opts.pageSize ?? 12));
@@ -195,13 +205,31 @@ export async function listActiveProductsRepo(
 
   const whereClause = and(...conditions);
 
+  const minEffectivePriceExpr = sql<number>`COALESCE((SELECT MIN(COALESCE(${productVariants.salePricePaise}, ${productVariants.pricePaise})) FROM ${productVariants} WHERE ${productVariants.productId} = ${products.id} AND ${productVariants.isActive} = true), 0)`;
+
+  const orderByClauses = (() => {
+    switch (opts.sort) {
+      case "newest":
+        return [desc(products.createdAt), asc(products.id)];
+      case "price_asc":
+        return [asc(minEffectivePriceExpr), asc(products.id)];
+      case "price_desc":
+        return [desc(minEffectivePriceExpr), asc(products.id)];
+      case "name_asc":
+        return [asc(products.name), asc(products.id)];
+      case "featured":
+      default:
+        return [desc(products.isFeatured), desc(products.createdAt), asc(products.id)];
+    }
+  })();
+
   const [countRows, pageRows] = await Promise.all([
     db.select({ count: sql<number>`COUNT(*)` }).from(products).where(whereClause),
     db
       .select()
       .from(products)
       .where(whereClause)
-      .orderBy(desc(products.isFeatured), desc(products.createdAt), asc(products.id))
+      .orderBy(...orderByClauses)
       .limit(pageSize)
       .offset(offset),
   ]);

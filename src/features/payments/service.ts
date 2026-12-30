@@ -1,6 +1,7 @@
 import "server-only";
 import { and, asc, desc, eq, inArray, lt, lte, notInArray, or, sql } from "drizzle-orm";
-import { commitOrderReservationsInTx, releaseOrderReservationsInTx } from "@/features/inventory/service";
+import { releaseCouponUsageInTx } from "@/features/coupons/service";
+import { commitOrderReservationsInTx, releaseOrderReservationsInTx, restockCommittedOrderReservationsInTx } from "@/features/inventory/service";
 import { notifyOrderStatusTransitionSafe } from "@/features/notifications/order-emails";
 import { sha256Hex } from "@/lib/auth/tokens";
 import { getDb, isDuplicateKeyError, withTransaction, type DbExecutor, type FazccoDb } from "@/lib/db";
@@ -17,13 +18,16 @@ import {
   type PaymentStatus,
 } from "@/lib/db/schema";
 import { getServerEnv } from "@/lib/env";
-import { AuthenticationError, ConflictError, NotFoundError, ValidationError } from "@/lib/errors";
+import { AppError, AuthenticationError, ConflictError, NotFoundError, ValidationError } from "@/lib/errors";
 import {
   createRazorpayOrder,
   fetchRazorpayOrderPayments,
+  fetchRazorpayOrdersByReceipt,
   fetchRazorpayPayment,
   fetchRazorpayPaymentRefunds,
   fetchRazorpayRefund,
+  RazorpayOrderRejectedError,
+  RazorpayUncertainError,
   verifyRazorpayCheckoutSignature,
   verifyRazorpayWebhookSignature,
   type RazorpayRefundResponse,
@@ -66,9 +70,40 @@ export type RazorpayCheckoutOrderDto = {
   };
 };
 
+const ORDER_CLAIM_LEASE_MS = 30_000;
+
+function selectBestRecoverableRazorpayOrder<
+  T extends { id: string; receipt: string | null; amount: number; currency: string; status: string; created_at?: number },
+>(items: T[], expected: { orderNumber: string; amountPaise: number; currency: string }): T | undefined {
+  const candidates = items.filter(
+    (o) =>
+      o.receipt === expected.orderNumber &&
+      o.amount === expected.amountPaise &&
+      o.currency === expected.currency &&
+      o.status !== "paid",
+  );
+  if (candidates.length === 0) return undefined;
+
+  return candidates.sort((a, b) => {
+    const aCreatedScore = a.status === "created" ? 1 : 0;
+    const bCreatedScore = b.status === "created" ? 1 : 0;
+    if (aCreatedScore !== bCreatedScore) return bCreatedScore - aCreatedScore;
+
+    const aTime = a.created_at ?? 0;
+    const bTime = b.created_at ?? 0;
+    if (aTime !== bTime) return bTime - aTime;
+
+    return b.id.localeCompare(a.id);
+  })[0];
+}
+
 /**
  * Creates (or reuses an active) server-side Razorpay order for a pending application order.
  * Amount and currency are ALWAYS read from the server-persisted `orders` row.
+ *
+ * Uses a short `SELECT ... FOR UPDATE` transaction on `orders` to claim/reuse a `payments`
+ * row with a unique per-attempt fencing token (`publicId` + `failureReason` attempt token)
+ * before calling Razorpay over the network.
  */
 export async function createRazorpayOrderForAppOrder(
   input: { orderNumber: string; trackingToken?: string | null; userId?: number | null },
@@ -80,82 +115,268 @@ export async function createRazorpayOrderForAppOrder(
     throw new ValidationError("Online payment is not configured yet.");
   }
 
-  const order = await loadAuthorizedOrder(input, db);
+  const normalizedOrderNumber = input.orderNumber.trim().toUpperCase();
+  const now = new Date();
 
-  if (order.paymentStatus === "paid") {
-    throw new ConflictError("This order has already been paid.");
-  }
-  if (order.status !== "pending_payment") {
-    throw new ConflictError(`Order cannot be paid in status "${order.status}".`);
-  }
-  if (order.reservationExpiresAt && order.reservationExpiresAt.getTime() <= Date.now()) {
-    throw new ConflictError("Your order reservation has expired. Please place a new order.");
-  }
+  type ClaimPlan =
+    | {
+        action: "reuse";
+        razorpayOrderId: string;
+        orderNumber: string;
+        amountPaise: number;
+        currency: string;
+        prefill: { name: string; email: string; contact: string };
+      }
+    | {
+        action: "create" | "recover_only";
+        claimPublicId: string;
+        attemptToken: string;
+        orderPublicId: string;
+        orderNumber: string;
+        amountPaise: number;
+        currency: string;
+        prefill: { name: string; email: string; contact: string };
+      };
 
-  const [existingPayments, addrRows] = await Promise.all([
-    db
+  const plan = await withTransaction<ClaimPlan>(async (tx) => {
+    const orderQuery = tx
       .select()
-      .from(payments)
-      .where(and(eq(payments.orderId, order.id), eq(payments.provider, "razorpay")))
-      .orderBy(desc(payments.id))
-      .limit(1),
-    db
-      .select()
-      .from(orderAddresses)
-      .where(and(eq(orderAddresses.orderId, order.id), eq(orderAddresses.kind, "shipping")))
-      .limit(1),
-  ]);
+      .from(orders)
+      .where(eq(orders.orderNumber, normalizedOrderNumber))
+      .limit(1);
+    const orderRows = await (typeof orderQuery.for === "function" ? orderQuery.for("update") : orderQuery);
+    const order = orderRows[0];
+    if (!order) {
+      throw new NotFoundError("Order not found.");
+    }
 
-  const addr = addrRows[0];
-  const prefill = {
-    name: addr?.fullName ?? "",
-    email: order.guestEmail,
-    contact: order.guestPhone,
-  };
+    const ownsByUser = Boolean(input.userId && order.userId === input.userId);
+    const ownsByToken = Boolean(
+      input.trackingToken?.trim() && sha256Hex(input.trackingToken.trim()) === order.trackingTokenHash,
+    );
+    if (!ownsByUser && !ownsByToken) {
+      throw new AuthenticationError("You are not authorized to access this order.");
+    }
 
-  const existing = existingPayments[0];
-  if (
-    existing &&
-    existing.providerOrderId &&
-    (existing.status === "created" || existing.status === "pending") &&
-    existing.amountPaise === order.totalPaise &&
-    existing.currency === order.currency
-  ) {
-    return {
-      keyId: publicKeyId,
-      razorpayOrderId: existing.providerOrderId,
+    if (order.paymentStatus === "paid") {
+      throw new ConflictError("This order has already been paid.");
+    }
+    if (order.status !== "pending_payment") {
+      throw new ConflictError(`Order cannot be paid in status "${order.status}".`);
+    }
+    if (order.reservationExpiresAt && order.reservationExpiresAt.getTime() <= now.getTime()) {
+      throw new ConflictError("Your order reservation has expired. Please place a new order.");
+    }
+
+    const [existingPayments, addrRows] = await Promise.all([
+      tx
+        .select()
+        .from(payments)
+        .where(and(eq(payments.orderId, order.id), eq(payments.provider, "razorpay")))
+        .orderBy(desc(payments.id))
+        .limit(1),
+      tx
+        .select()
+        .from(orderAddresses)
+        .where(and(eq(orderAddresses.orderId, order.id), eq(orderAddresses.kind, "shipping")))
+        .limit(1),
+    ]);
+
+    const addr = addrRows[0];
+    const prefill = {
+      name: addr?.fullName ?? "",
+      email: order.guestEmail,
+      contact: order.guestPhone,
+    };
+
+    const existing = existingPayments[0];
+    if (
+      existing &&
+      existing.providerOrderId &&
+      (existing.status === "created" || existing.status === "pending") &&
+      existing.amountPaise === order.totalPaise &&
+      existing.currency === order.currency
+    ) {
+      return {
+        action: "reuse",
+        razorpayOrderId: existing.providerOrderId,
+        orderNumber: order.orderNumber,
+        amountPaise: order.totalPaise,
+        currency: order.currency,
+        prefill,
+      };
+    }
+
+    if (existing && !existing.providerOrderId && existing.status === "pending") {
+      const isFreshActiveClaim =
+        existing.failureReason !== "uncertain_provider_outcome" &&
+        existing.updatedAt.getTime() > now.getTime() - ORDER_CLAIM_LEASE_MS;
+
+      if (isFreshActiveClaim) {
+        throw new ConflictError("Payment initialization is already in progress. Please try again in a moment.");
+      }
+
+      // Fence off the stale/uncertain claim so a delayed original worker cannot mutate it or the new claim.
+      await tx
+        .update(payments)
+        .set({
+          status: "failed",
+          failureReason: "stale_claim_superseded",
+          updatedAt: now,
+        })
+        .where(and(eq(payments.publicId, existing.publicId), eq(payments.status, "pending")));
+
+      const recoveryClaimPublicId = ulid();
+      const attemptToken = `recover:${ulid()}`;
+      await tx.insert(payments).values({
+        publicId: recoveryClaimPublicId,
+        orderId: order.id,
+        provider: "razorpay",
+        providerOrderId: null,
+        amountPaise: order.totalPaise,
+        currency: order.currency,
+        status: "pending",
+        failureReason: attemptToken,
+        createdAt: now,
+        updatedAt: now,
+      });
+
+      return {
+        action: "recover_only",
+        claimPublicId: recoveryClaimPublicId,
+        attemptToken,
+        orderPublicId: order.publicId,
+        orderNumber: order.orderNumber,
+        amountPaise: order.totalPaise,
+        currency: order.currency,
+        prefill,
+      };
+    }
+
+    const claimPublicId = ulid();
+    const attemptToken = `attempt:${ulid()}`;
+    await tx.insert(payments).values({
+      publicId: claimPublicId,
+      orderId: order.id,
+      provider: "razorpay",
+      providerOrderId: null,
       amountPaise: order.totalPaise,
       currency: order.currency,
+      status: "pending",
+      failureReason: attemptToken,
+      createdAt: now,
+      updatedAt: now,
+    });
+
+    return {
+      action: "create",
+      claimPublicId,
+      attemptToken,
+      orderPublicId: order.publicId,
       orderNumber: order.orderNumber,
+      amountPaise: order.totalPaise,
+      currency: order.currency,
       prefill,
+    };
+  }, db);
+
+  if (plan.action === "reuse") {
+    return {
+      keyId: publicKeyId,
+      razorpayOrderId: plan.razorpayOrderId,
+      amountPaise: plan.amountPaise,
+      currency: plan.currency,
+      orderNumber: plan.orderNumber,
+      prefill: plan.prefill,
     };
   }
 
-  const rzpOrder = await createRazorpayOrder({
-    amountPaise: order.totalPaise,
-    currency: order.currency,
-    receipt: order.orderNumber,
-    notes: { orderNumber: order.orderNumber, orderPublicId: order.publicId },
-  });
+  const claimOwnershipWhere = and(
+    eq(payments.publicId, plan.claimPublicId),
+    eq(payments.status, "pending"),
+    eq(payments.failureReason, plan.attemptToken),
+  );
 
-  await db.insert(payments).values({
-    publicId: ulid(),
-    orderId: order.id,
-    provider: "razorpay",
-    providerOrderId: rzpOrder.id,
-    amountPaise: order.totalPaise,
-    currency: order.currency,
-    status: "created",
-  });
+  let resolvedRazorpayOrderId: string | null = null;
 
-  return {
-    keyId: publicKeyId,
-    razorpayOrderId: rzpOrder.id,
-    amountPaise: order.totalPaise,
-    currency: order.currency,
-    orderNumber: order.orderNumber,
-    prefill,
-  };
+  try {
+    if (plan.action === "recover_only") {
+      const existingProviderOrders = await fetchRazorpayOrdersByReceipt(plan.orderNumber);
+      const matched = selectBestRecoverableRazorpayOrder(existingProviderOrders, {
+        orderNumber: plan.orderNumber,
+        amountPaise: plan.amountPaise,
+        currency: plan.currency,
+      });
+
+      if (!matched) {
+        // Never blindly create another Razorpay order after an uncertain/stale outcome.
+        throw new RazorpayUncertainError(
+          "Payment initialization outcome is still uncertain; please retry shortly.",
+        );
+      }
+      resolvedRazorpayOrderId = matched.id;
+    } else {
+      const rzpOrder = await createRazorpayOrder({
+        amountPaise: plan.amountPaise,
+        currency: plan.currency,
+        receipt: plan.orderNumber,
+        notes: { orderNumber: plan.orderNumber, orderPublicId: plan.orderPublicId },
+      });
+      resolvedRazorpayOrderId = rzpOrder.id;
+    }
+
+    const [upd] = await db
+      .update(payments)
+      .set({
+        providerOrderId: resolvedRazorpayOrderId,
+        status: "created",
+        failureReason: null,
+        updatedAt: new Date(),
+      })
+      .where(claimOwnershipWhere);
+
+    if ((upd?.affectedRows ?? 0) !== 1) {
+      throw new ConflictError("Payment initialization was superseded by a newer attempt. Please retry.");
+    }
+
+    return {
+      keyId: publicKeyId,
+      razorpayOrderId: resolvedRazorpayOrderId,
+      amountPaise: plan.amountPaise,
+      currency: plan.currency,
+      orderNumber: plan.orderNumber,
+      prefill: plan.prefill,
+    };
+  } catch (err) {
+    if (err instanceof ConflictError) {
+      throw err;
+    }
+
+    if (err instanceof RazorpayOrderRejectedError) {
+      await db
+        .update(payments)
+        .set({
+          status: "failed",
+          failureReason: "provider_rejected",
+          updatedAt: new Date(),
+        })
+        .where(claimOwnershipWhere);
+      throw err;
+    }
+
+    await db
+      .update(payments)
+      .set({
+        failureReason: "uncertain_provider_outcome",
+        updatedAt: new Date(),
+      })
+      .where(claimOwnershipWhere);
+
+    if (err instanceof AppError) {
+      throw err;
+    }
+    throw new RazorpayUncertainError("Razorpay order initialization outcome is uncertain; please retry.");
+  }
 }
 
 const WEBHOOK_LEASE_MS = 5 * 60_000;
@@ -704,13 +925,24 @@ export async function applyVerifiedRefundOutcome(
         .set({ status: "refunded", updatedAt: now })
         .where(and(eq(payments.id, ref.paymentId), eq(payments.status, "captured")));
 
-      const orderRows = await tx.select().from(orders).where(eq(orders.id, ref.orderId)).limit(1);
+      const orderQuery = tx.select().from(orders).where(eq(orders.id, ref.orderId)).limit(1);
+      const orderRows = await (typeof orderQuery.for === "function" ? orderQuery.for("update") : orderQuery);
       const order = orderRows[0];
       if (!order) return;
 
       if (order.status === "pending_payment" || order.status === "payment_review") {
         await releaseOrderReservationsInTx(tx, order.id, "released", "Order refunded");
+        await releaseCouponUsageInTx(tx, order.id, { allowPaid: true });
+      } else if (["confirmed", "processing", "packed", "cancelled"].includes(order.status)) {
+        await restockCommittedOrderReservationsInTx(
+          tx,
+          order.id,
+          `Pre-shipment order refunded (${input.providerRefund.id}); committed stock restored`,
+          null,
+        );
+        await releaseCouponUsageInTx(tx, order.id, { allowPaid: true });
       }
+      // Note: shipped / out_for_delivery / delivered refunds intentionally do NOT auto-restock inventory.
 
       if (order.status !== "refunded") {
         await tx

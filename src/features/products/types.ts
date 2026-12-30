@@ -1,3 +1,5 @@
+import type { ProductFaqItem } from "./supplementary";
+
 /** Pack styles used by the design's packaging illustration (visual fallback when no photo exists). */
 export type PackStyle = "box" | "creamBox" | "sachet" | "jar" | "pump" | "dropper";
 
@@ -23,6 +25,10 @@ export type Product = {
   /** Routine step shown on the card tag (Tone, Cleanse...). */
   step: string;
   description: string;
+  ingredients?: string[];
+  howToUse?: string[];
+  additionalInfo?: string | null;
+  faqs?: ProductFaqItem[];
   packStyle: PackStyle;
   tint: string;
   images: ProductImage[];

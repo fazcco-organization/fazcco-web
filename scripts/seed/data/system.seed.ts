@@ -1,3 +1,4 @@
+import { DEFAULT_STORE_PROFILE, STORE_PROFILE_SETTINGS_KEY } from "../../../src/features/settings/store-profile";
 import { ADMIN_PERMISSIONS, DEFAULT_ROLE_PERMISSIONS, type AdminPermission } from "../../../src/lib/auth/permissions";
 
 export type SeedRole = {
@@ -35,8 +36,8 @@ export const SYSTEM_ROLES: readonly SeedRole[] = [
 export const ALLOWED_PERMISSION_SET = new Set<string>(ADMIN_PERMISSIONS);
 
 /**
- * Initial `site_settings` record using ONLY confirmed brand facts.
- * Support email, phone, business address, and GSTIN are intentionally null until supplied by the owner.
+ * Initial `site_settings` record using confirmed official FAZCCO business details.
+ * Optional fields (`whatsapp`, `supportHours`, `socialLinks`, `gstin`) remain null until supplied.
  *
  * NOTE on `tax_config`: `getTaxConfig()` in `src/features/cart/service.ts` safely falls back to
  * `{ mode: "inclusive", rateBps: 0 }` when no `tax_config` row exists, so we intentionally do NOT
@@ -44,14 +45,7 @@ export const ALLOWED_PERMISSION_SET = new Set<string>(ADMIN_PERMISSIONS);
  */
 export const INITIAL_SITE_SETTINGS = [
   {
-    key: "store_profile",
-    value: {
-      name: "FAZCCO",
-      currency: "INR",
-      supportEmail: null as string | null,
-      supportPhone: null as string | null,
-      businessAddress: null as string | null,
-      gstin: null as string | null,
-    },
+    key: STORE_PROFILE_SETTINGS_KEY,
+    value: DEFAULT_STORE_PROFILE,
   },
 ] as const;

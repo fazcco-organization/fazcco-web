@@ -17,6 +17,10 @@ vi.mock("@/lib/auth/customer-auth", () => ({
   getCurrentCustomer: vi.fn(),
 }));
 
+vi.mock("@/lib/auth/rate-limit", () => ({
+  enforceRateLimit: vi.fn().mockResolvedValue(undefined),
+}));
+
 vi.mock("@/features/customers/service", () => ({
   updateCustomerProfile: (...args: unknown[]) => mockUpdateCustomerProfile(...args),
   listCustomerAddresses: (...args: unknown[]) => mockListCustomerAddresses(...args),

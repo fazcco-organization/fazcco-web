@@ -1,17 +1,19 @@
 /**
- * Cloudinary-hosted editorial images for the storefront home and about pages.
- * Uploaded from `public/images/*` via `scripts/upload-cloudinary-media.ts`.
+ * Cloudinary-hosted editorial and campaign images for the storefront home and about pages.
+ * Homepage campaign assets live under `fazcco/homepage/*` with the official FAZCCO logo composited.
  */
 export const EDITORIAL_IMAGES = {
-  cream: "https://res.cloudinary.com/qkvot2fh/image/upload/v1798197956/fazcco/editorial/cream.webp",
-  eye: "https://res.cloudinary.com/qkvot2fh/image/upload/v1798197958/fazcco/editorial/eye.webp",
-  hero: "https://res.cloudinary.com/qkvot2fh/image/upload/v1798197959/fazcco/editorial/hero.webp",
-  open: "https://res.cloudinary.com/qkvot2fh/image/upload/v1798197960/fazcco/editorial/open.webp",
-  "range-editorial": "https://res.cloudinary.com/qkvot2fh/image/upload/v1798197961/fazcco/editorial/range-editorial.webp",
-  ritual: "https://res.cloudinary.com/qkvot2fh/image/upload/v1798197962/fazcco/editorial/ritual.webp",
-  "routine-editorial": "https://res.cloudinary.com/qkvot2fh/image/upload/v1798197963/fazcco/editorial/routine-editorial.webp",
-  "serum-editorial": "https://res.cloudinary.com/qkvot2fh/image/upload/v1798197964/fazcco/editorial/serum-editorial.webp",
-  "wash-editorial": "https://res.cloudinary.com/qkvot2fh/image/upload/v1798197965/fazcco/editorial/wash-editorial.webp",
+  "hero-campaign": "https://res.cloudinary.com/qkvot2fh/image/upload/v1798615764/fazcco/homepage/hero-campaign.webp",
+  "cream-jar-campaign": "https://res.cloudinary.com/qkvot2fh/image/upload/v1798615766/fazcco/homepage/cream-jar-campaign.webp",
+  "serum-campaign": "https://res.cloudinary.com/qkvot2fh/image/upload/v1798615767/fazcco/homepage/serum-campaign.webp",
+  "moisturizer-campaign": "https://res.cloudinary.com/qkvot2fh/image/upload/v1798615768/fazcco/homepage/moisturizer-campaign.webp",
+  "skincare-collection": "https://res.cloudinary.com/qkvot2fh/image/upload/v1798615769/fazcco/homepage/skincare-collection.webp",
+  "skincare-routine": "https://res.cloudinary.com/qkvot2fh/image/upload/v1798615770/fazcco/homepage/skincare-routine.webp",
+  "ingredients-campaign": "https://res.cloudinary.com/qkvot2fh/image/upload/v1798615771/fazcco/homepage/ingredients-campaign.webp",
+  "recommended-campaign": "https://res.cloudinary.com/qkvot2fh/image/upload/v1798615773/fazcco/homepage/recommended-campaign.webp",
+  "promotional-banner": "https://res.cloudinary.com/qkvot2fh/image/upload/v1798615774/fazcco/homepage/promotional-banner.webp",
+  /** Alias preserved for shared pages such as `/about`. */
+  open: "https://res.cloudinary.com/qkvot2fh/image/upload/v1798615766/fazcco/homepage/cream-jar-campaign.webp",
 } as const;
 
 export type EditorialImageKey = keyof typeof EDITORIAL_IMAGES;

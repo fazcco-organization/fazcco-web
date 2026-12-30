@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { Breadcrumbs, StatePanel } from "@/components/shared/states";
 import AdminUnauthorized from "@/features/admin/admin-unauthorized";
+import { adminType } from "@/features/admin/typography";
 import { listMediaPickerOptions, type MediaPickerOption } from "@/features/categories/service";
 import { listAdminCategoryOptions } from "@/features/products/admin-service";
 import AdminProductForm from "@/features/products/components/admin-product-form";
@@ -45,15 +46,15 @@ export default async function AdminNewProductPage() {
             { label: "New product" },
           ]}
         />
-        <h1 className="font-display text-4xl leading-tight tracking-[-.03em] sm:text-5xl">New Product</h1>
-        <p className="mt-2 text-sm text-ink/80">
+        <h1 className={adminType.pageTitle}>New Product</h1>
+        <p className={adminType.pageSubtitle}>
           Create a draft or active product with categories, variants, and INR pricing.
         </p>
       </div>
 
       {dbUnavailable ? (
         <div className="border border-ink/20 bg-paper">
-          <StatePanel icon="alert" tone="error" title="Database unavailable">
+          <StatePanel icon="alert" tone="error" typography="sans" title="Database unavailable">
             <p>Product options could not be loaded right now. Please try again in a few moments.</p>
           </StatePanel>
         </div>

@@ -47,55 +47,196 @@ describe("admin customers identifier helpers", () => {
 });
 
 describe("listAdminCustomers", () => {
-  function createListMockDb(opts: {
-    regCount?: number;
-    guestCount?: number;
-    regRows?: Record<string, unknown>[];
-    guestRows?: Record<string, unknown>[];
-  }) {
-    return {
+  type RegSeed = {
+    publicId: string;
+    name: string;
+    email: string;
+    phone: string | null;
+    isActive: boolean;
+    emailVerifiedAt: Date | null;
+    createdAt: Date;
+    totalOrders: number;
+    lifetimeSpentPaise: number;
+  };
+  type GuestSeed = {
+    email: string;
+    latestName: string;
+    latestPhone: string | null;
+    firstOrderAt: Date;
+    totalOrders: number;
+    lifetimeSpentPaise: number;
+  };
+
+  function flattenSqlChunks(node: unknown, out: { text: string; params: unknown[] } = { text: "", params: [] }) {
+    if (node === null || node === undefined) return out;
+    if (typeof node === "string" || typeof node === "number" || typeof node === "boolean") {
+      out.params.push(node);
+      return out;
+    }
+    if (Array.isArray(node)) {
+      for (const item of node) flattenSqlChunks(item, out);
+      return out;
+    }
+    if (typeof node === "object") {
+      const obj = node as Record<string, unknown>;
+      if (Array.isArray(obj.value)) {
+        out.text += obj.value.join(" ");
+      }
+      if (Array.isArray(obj.queryChunks)) {
+        for (const chunk of obj.queryChunks) flattenSqlChunks(chunk, out);
+      }
+    }
+    return out;
+  }
+
+  function createSqlListMockDb(opts: { regRows?: RegSeed[]; guestRows?: GuestSeed[] }) {
+    const regRows = opts.regRows ?? [];
+    const guestRows = opts.guestRows ?? [];
+    const executedSql: { text: string; params: unknown[] }[] = [];
+
+    const db = {
       select: vi.fn((projection?: Record<string, unknown>) => {
         const isCountOnly = Boolean(projection && "count" in projection && Object.keys(projection).length === 1);
         return {
           from: vi.fn((table: unknown) => {
             if (isCountOnly && table === users) {
-              return Promise.resolve([{ count: opts.regCount ?? (opts.regRows?.length ?? 0) }]);
+              return Promise.resolve([{ count: regRows.length }]);
             }
             if (isCountOnly && table === orders) {
               return {
-                where: vi.fn(async () => [{ count: opts.guestCount ?? (opts.guestRows?.length ?? 0) }]),
-              };
-            }
-            if (table === users) {
-              return {
-                leftJoin: vi.fn(() => ({
-                  where: vi.fn(() => ({
-                    groupBy: vi.fn(async () => opts.regRows ?? []),
-                  })),
-                })),
-              };
-            }
-            if (table === orders) {
-              return {
-                leftJoin: vi.fn(() => ({
-                  where: vi.fn(() => ({
-                    groupBy: vi.fn(async () => opts.guestRows ?? []),
-                  })),
-                })),
+                where: vi.fn(async () => [{ count: guestRows.length }]),
               };
             }
             return Promise.resolve([]);
           }),
         };
       }),
-    } as unknown as FazccoDb;
+      execute: vi.fn(async (query: unknown) => {
+        const flat = flattenSqlChunks(query);
+        executedSql.push(flat);
+        const sqlText = flat.text;
+
+        const filterReg = () => {
+          let list = [...regRows];
+          if (sqlText.includes("= true")) list = list.filter((r) => r.isActive);
+          else if (sqlText.includes("= false")) list = list.filter((r) => !r.isActive);
+
+          const likeParam = flat.params.find((p): p is string => typeof p === "string" && p.startsWith("%") && p.endsWith("%"));
+          if (likeParam) {
+            const term = likeParam.slice(1, -1).toLowerCase();
+            list = list.filter(
+              (r) =>
+                r.name.toLowerCase().includes(term) ||
+                r.email.toLowerCase().includes(term) ||
+                (r.phone ?? "").toLowerCase().includes(term),
+            );
+          }
+          return list;
+        };
+
+        const filterGuest = () => {
+          let list = [...guestRows];
+          const likeParam = flat.params.find((p): p is string => typeof p === "string" && p.startsWith("%") && p.endsWith("%"));
+          if (likeParam) {
+            const term = likeParam.slice(1, -1).toLowerCase();
+            list = list.filter(
+              (g) =>
+                g.latestName.toLowerCase().includes(term) ||
+                g.email.toLowerCase().includes(term) ||
+                (g.latestPhone ?? "").toLowerCase().includes(term),
+            );
+          }
+          return list;
+        };
+
+        if (sqlText.includes("SELECT COUNT(*) AS count FROM") && sqlText.includes("filtered_guests")) {
+          return [[{ count: filterGuest().length }], []];
+        }
+        if (sqlText.includes("SELECT COUNT(*) AS count FROM")) {
+          return [[{ count: filterReg().length }], []];
+        }
+
+        const includeReg = sqlText.includes("'registered' AS customerType");
+        const includeGuest = sqlText.includes("'guest' AS customerType");
+
+        const combined = [
+          ...(includeReg
+            ? filterReg().map((r) => ({
+                customerType: "registered" as const,
+                publicId: r.publicId,
+                name: r.name,
+                email: r.email,
+                phone: r.phone,
+                isActive: r.isActive ? 1 : 0,
+                emailVerified: r.emailVerifiedAt ? 1 : 0,
+                dateAt: r.createdAt,
+                totalOrders: r.totalOrders,
+                lifetimeSpentPaise: r.lifetimeSpentPaise,
+              }))
+            : []),
+          ...(includeGuest
+            ? filterGuest().map((g) => ({
+                customerType: "guest" as const,
+                publicId: null,
+                name: g.latestName,
+                email: g.email,
+                phone: g.latestPhone,
+                isActive: 0,
+                emailVerified: 0,
+                dateAt: g.firstOrderAt,
+                totalOrders: g.totalOrders,
+                lifetimeSpentPaise: g.lifetimeSpentPaise,
+              }))
+            : []),
+        ];
+
+        combined.sort((a, b) => {
+          if (sqlText.includes("lifetimeSpentPaise DESC")) {
+            return (
+              b.lifetimeSpentPaise - a.lifetimeSpentPaise ||
+              b.totalOrders - a.totalOrders ||
+              b.dateAt.getTime() - a.dateAt.getTime() ||
+              a.email.localeCompare(b.email) ||
+              a.customerType.localeCompare(b.customerType)
+            );
+          }
+          if (sqlText.includes("totalOrders DESC")) {
+            return (
+              b.totalOrders - a.totalOrders ||
+              b.lifetimeSpentPaise - a.lifetimeSpentPaise ||
+              b.dateAt.getTime() - a.dateAt.getTime() ||
+              a.email.localeCompare(b.email) ||
+              a.customerType.localeCompare(b.customerType)
+            );
+          }
+          if (sqlText.includes("dateAt ASC")) {
+            return (
+              a.dateAt.getTime() - b.dateAt.getTime() ||
+              a.email.localeCompare(b.email) ||
+              a.customerType.localeCompare(b.customerType)
+            );
+          }
+          return (
+            b.dateAt.getTime() - a.dateAt.getTime() ||
+            a.email.localeCompare(b.email) ||
+            a.customerType.localeCompare(b.customerType)
+          );
+        });
+
+        const numericParams = flat.params.filter((p): p is number => typeof p === "number");
+        const limit = numericParams[numericParams.length - 2] ?? 20;
+        const offset = numericParams[numericParams.length - 1] ?? 0;
+
+        return [combined.slice(offset, offset + limit), []];
+      }),
+    };
+
+    return { db: db as unknown as FazccoDb, executedSql };
   }
 
-  it("lists registered and guest customers separately even when sharing an email", async () => {
+  it("uses SQL UNION ALL + LIMIT/OFFSET and keeps matching registered & guest emails separate", async () => {
     const sharedEmail = "asha@example.com";
-    const db = createListMockDb({
-      regCount: 2,
-      guestCount: 2,
+    const { db, executedSql } = createSqlListMockDb({
       regRows: [
         {
           publicId: REG_ULID_1,
@@ -154,12 +295,15 @@ describe("listAdminCustomers", () => {
       ["guest", "Asha Guest", 95000, "not_applicable"],
       ["registered", "Vikram Rao", 0, "inactive"],
     ]);
+
+    const pageQuery = executedSql.find((q) => q.text.includes("LIMIT") && q.text.includes("OFFSET"));
+    expect(pageQuery).toBeDefined();
+    expect(pageQuery!.text).toContain("UNION ALL");
+    expect(pageQuery!.params.slice(-2)).toEqual([10, 0]);
   });
 
-  it("filters by search query, customer type, status, and paginates accurately", async () => {
-    const db = createListMockDb({
-      regCount: 1,
-      guestCount: 2,
+  it("filters by search query, customer type, status, clamps out-of-range pages, and handles empty results", async () => {
+    const { db } = createSqlListMockDb({
       regRows: [
         {
           publicId: REG_ULID_1,
@@ -194,17 +338,36 @@ describe("listAdminCustomers", () => {
     });
 
     const guestSearch = await listAdminCustomers({ type: "guest", q: "999888" }, db);
+    expect(guestSearch.total).toBe(1);
     expect(guestSearch.items).toHaveLength(1);
     expect(guestSearch.items[0]!.name).toBe("Kiran Das");
+    expect(guestSearch.items[0]!.id).toMatch(/^gst_/);
 
     const paged = await listAdminCustomers({ type: "guest", sort: "orders_desc", page: 2, pageSize: 1 }, db);
     expect(paged.total).toBe(2);
     expect(paged.totalPages).toBe(2);
+    expect(paged.page).toBe(2);
     expect(paged.items).toHaveLength(1);
     expect(paged.items[0]!.name).toBe("Rohan Roy");
 
+    // Out-of-range page clamps to totalPages
+    const clamped = await listAdminCustomers({ type: "guest", sort: "orders_desc", page: 99, pageSize: 1 }, db);
+    expect(clamped.page).toBe(2);
+    expect(clamped.items).toHaveLength(1);
+
     const activeOnly = await listAdminCustomers({ status: "active" }, db);
+    expect(activeOnly.total).toBe(1);
     expect(activeOnly.items.every((i) => i.customerType === "registered" && i.accountStatus === "active")).toBe(true);
+
+    // Impossible filter (guest + active status) returns empty without hitting UNION
+    const emptyCombo = await listAdminCustomers({ type: "guest", status: "active" }, db);
+    expect(emptyCombo.total).toBe(0);
+    expect(emptyCombo.items).toEqual([]);
+    expect(emptyCombo.totalPages).toBe(1);
+
+    const noMatch = await listAdminCustomers({ q: "nonexistent-xyz" }, db);
+    expect(noMatch.total).toBe(0);
+    expect(noMatch.items).toEqual([]);
   });
 });
 

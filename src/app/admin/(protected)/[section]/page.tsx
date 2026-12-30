@@ -3,6 +3,7 @@ import { notFound } from "next/navigation";
 import { Breadcrumbs } from "@/components/shared/states";
 import AdminUnauthorized from "@/features/admin/admin-unauthorized";
 import { adminSections, canAccessAdminSection } from "@/features/admin/sections";
+import { adminType } from "@/features/admin/typography";
 import { requireAdmin } from "@/lib/auth/admin-auth";
 
 type Params = Promise<{ section: string }>;
@@ -19,7 +20,9 @@ export function generateStaticParams() {
         s.slug !== "orders" &&
         s.slug !== "shipping" &&
         s.slug !== "coupons" &&
-        s.slug !== "customers",
+        s.slug !== "customers" &&
+        s.slug !== "content" &&
+        s.slug !== "settings",
     )
     .map((s) => ({ section: s.slug }));
 }
@@ -42,10 +45,10 @@ export default async function AdminSectionPage({ params }: { params: Params }) {
   return (
     <>
       <Breadcrumbs items={[{ href: "/admin", label: "Dashboard" }, { label: s.label }]} />
-      <h1 className="font-display text-4xl leading-tight tracking-[-.03em] sm:text-5xl">{s.label}</h1>
-      <p className="mt-2 text-sm text-ink/80">{s.summary}</p>
+      <h1 className={adminType.pageTitle}>{s.label}</h1>
+      <p className={adminType.pageSubtitle}>{s.summary}</p>
       <div className="mt-8 max-w-2xl border border-ink/20 bg-paper p-5">
-        <p className="text-xs font-semibold uppercase tracking-widest text-olive">Coming in Phase 3.2+</p>
+        <p className={adminType.eyebrow}>Coming in Phase 3.2+</p>
         <ul className="mt-3 list-disc space-y-1.5 pl-5 text-sm">
           {s.scope.map((x) => (
             <li key={x}>{x}</li>

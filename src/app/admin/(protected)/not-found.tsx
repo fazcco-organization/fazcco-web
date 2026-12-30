@@ -4,6 +4,7 @@ export default function AdminNotFound() {
   return (
     <StatePanel
       icon="search"
+      typography="sans"
       title="Admin section not found"
       action={{ href: "/admin", label: "Back to dashboard" }}
     >

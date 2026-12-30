@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { Breadcrumbs, StatePanel } from "@/components/shared/states";
 import AdminUnauthorized from "@/features/admin/admin-unauthorized";
+import { adminType } from "@/features/admin/typography";
 import { listAdminCoupons, type AdminCouponListResult } from "@/features/coupons/admin-service";
 import AdminCouponsManager from "@/features/coupons/components/admin-coupons-manager";
 import { requireAdmin } from "@/lib/auth/admin-auth";
@@ -34,15 +35,15 @@ export default async function AdminCouponsPage() {
     <div className="space-y-6">
       <div>
         <Breadcrumbs items={[{ href: "/admin", label: "Dashboard" }, { label: "Coupons" }]} />
-        <h1 className="font-display text-4xl leading-tight tracking-[-.03em] sm:text-5xl">Coupons</h1>
-        <p className="mt-2 text-sm text-ink/80">
+        <h1 className={adminType.pageTitle}>Coupons</h1>
+        <p className={adminType.pageSubtitle}>
           Create and manage percentage or fixed-amount discount codes, validity windows, and redemption limits.
         </p>
       </div>
 
       {dbUnavailable || !initialData ? (
         <div className="border border-ink/20 bg-paper">
-          <StatePanel icon="alert" tone="error" title="Database unavailable">
+          <StatePanel icon="alert" tone="error" typography="sans" title="Database unavailable">
             <p>Coupons could not be loaded right now. Please try again in a few moments.</p>
           </StatePanel>
         </div>

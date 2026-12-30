@@ -174,14 +174,18 @@ export async function claimCouponUsageInTx(
  * inside an active transaction, decrementing `coupons.usedCount` at most once and never below 0.
  * Never releases coupon usage for an order whose `paymentStatus` is `"paid"`.
  */
-export async function releaseCouponUsageInTx(tx: DbExecutor, orderId: number): Promise<boolean> {
+export async function releaseCouponUsageInTx(
+  tx: DbExecutor,
+  orderId: number,
+  opts: { allowPaid?: boolean } = {},
+): Promise<boolean> {
   const orderRows = await tx
     .select({ id: orders.id, paymentStatus: orders.paymentStatus })
     .from(orders)
     .where(eq(orders.id, orderId))
     .limit(1);
   const order = orderRows[0];
-  if (order && order.paymentStatus === "paid") {
+  if (order && order.paymentStatus === "paid" && !opts.allowPaid) {
     return false;
   }
 

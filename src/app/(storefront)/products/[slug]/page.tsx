@@ -5,6 +5,7 @@ import { Breadcrumbs, CatalogueError, CatalogueUnavailable } from "@/components/
 import { frameClass } from "@/components/layout/page-frame";
 import { siteConfig } from "@/config/site";
 import ProductGallery from "@/features/products/components/product-gallery";
+import ProductSupplementaryAccordions from "@/features/products/components/product-supplementary-accordions";
 import PurchasePanel from "@/features/products/components/purchase-panel";
 import { getProductBySlug } from "@/features/products/queries";
 import { defaultVariant, effectivePrice } from "@/features/products/types";
@@ -69,7 +70,13 @@ export default async function ProductPage({ params }: { params: Params }) {
           <h1 className="font-display text-4xl leading-tight [overflow-wrap:anywhere] lg:text-6xl">{product.name}</h1>
           <PurchasePanel product={product} />
           <p className="my-6 max-w-md leading-7">{product.description}</p>
-          <p className="border-t border-ink/20 pt-5 text-sm">Shipping and any taxes are calculated at checkout. See our <Link className="underline" href="/shipping-policy">shipping</Link> and <Link className="underline" href="/returns-refunds">returns</Link> policies.</p>
+          <ProductSupplementaryAccordions
+            ingredients={product.ingredients}
+            howToUse={product.howToUse}
+            additionalInfo={product.additionalInfo}
+            faqs={product.faqs}
+          />
+          <p className="mt-6 border-t border-ink/20 pt-5 text-sm">Shipping and any taxes are calculated at checkout. See our <Link className="underline" href="/shipping-policy">shipping</Link> and <Link className="underline" href="/returns-refunds">returns</Link> policies.</p>
         </div>
       </div>
     </section>

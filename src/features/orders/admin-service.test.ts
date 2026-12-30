@@ -196,17 +196,28 @@ describe("admin order service", () => {
             })),
           };
         }
-        return {
-          from: vi.fn(() => ({
-            leftJoin: vi.fn(() => ({
+        if (selectCall === 2) {
+          return {
+            from: vi.fn(() => ({
               leftJoin: vi.fn(() => ({
-                where: vi.fn(() => ({
-                  orderBy: vi.fn(() => ({
-                    limit: vi.fn(() => ({
-                      offset: vi.fn(async () => [regRow, guestRow]),
+                leftJoin: vi.fn(() => ({
+                  where: vi.fn(() => ({
+                    orderBy: vi.fn(() => ({
+                      limit: vi.fn(() => ({
+                        offset: vi.fn(async () => [regRow, guestRow]),
+                      })),
                     })),
                   })),
                 })),
+              })),
+            })),
+          };
+        }
+        return {
+          from: vi.fn(() => ({
+            leftJoin: vi.fn(() => ({
+              where: vi.fn(() => ({
+                orderBy: vi.fn(async () => []),
               })),
             })),
           })),

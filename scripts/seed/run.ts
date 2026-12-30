@@ -6,6 +6,8 @@ import * as schema from "../../src/lib/db/schema";
 import { loadLocalEnv } from "../load-env";
 import { seedSystem } from "./01-system";
 import { seedCategories } from "./02-categories";
+import { seedCmsPages } from "./03-cms-pages";
+import { seedSiteCms } from "./04-site-cms";
 
 /**
  * Orchestrates ONLY the approved Phase 2.5 idempotent seeds:
@@ -30,9 +32,17 @@ async function main() {
     const db = drizzle(pool, { schema, mode: "default" });
     const systemSummary = await seedSystem(db);
     const categorySummary = await seedCategories(db);
+    const cmsSummary = await seedCmsPages(db);
+    const siteCmsSummary = await seedSiteCms(db);
 
     console.log("Seed completed successfully (existing records preserved):");
-    console.log(JSON.stringify({ system: systemSummary, categories: categorySummary }, null, 2));
+    console.log(
+      JSON.stringify(
+        { system: systemSummary, categories: categorySummary, cms: cmsSummary, siteCms: siteCmsSummary },
+        null,
+        2,
+      ),
+    );
   } finally {
     await pool.end();
   }

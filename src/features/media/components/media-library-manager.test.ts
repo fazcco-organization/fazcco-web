@@ -29,6 +29,8 @@ const SAMPLE_ASSET: MediaAssetDto = {
   altText: "Retinol Night Cream",
   productUsageCount: 1,
   categoryUsageCount: 0,
+  cmsUsageCount: 0,
+  referenceCategories: ["products"],
   isInUse: true,
   createdAt: new Date("2026-12-25T00:00:00.000Z"),
   updatedAt: new Date("2026-12-25T00:00:00.000Z"),
@@ -95,6 +97,10 @@ describe("MediaLibraryManager, MediaPickerModal, and upload validation", () => {
           tint: "#e5d6bb",
           seoTitle: null,
           seoDescription: null,
+          ingredients: [],
+          howToUse: [],
+          additionalInfo: null,
+          faqs: [],
           categories: [{ publicId: "01CAT1", slug: "treatments", name: "Treatments", isPrimary: true }],
           variants: [
             {

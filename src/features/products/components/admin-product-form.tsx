@@ -8,10 +8,13 @@ import Badge from "@/components/ui/badge";
 import { Button, LinkButton } from "@/components/ui/button";
 import { CheckboxField, SelectField, TextAreaField, TextField } from "@/components/ui/fields";
 import { ConfirmDialog } from "@/components/ui/modal";
+import { adminType } from "@/features/admin/typography";
 import MediaPickerModal from "@/features/media/components/media-picker-modal";
 import type { MediaAssetDto } from "@/features/media/service";
 import type { AdminProductDetailDto, ProductStatus } from "../admin-service";
+import type { ProductFaqItem } from "../supplementary";
 import type { PackStyle } from "../types";
+import AdminSupplementaryFields from "./admin-supplementary-fields";
 
 type CategoryOption = { publicId: string; name: string; slug: string; isActive: boolean };
 
@@ -94,6 +97,10 @@ export default function AdminProductForm({
   const [tint, setTint] = useState(product?.tint ?? "#e5d6bb");
   const [seoTitle, setSeoTitle] = useState(product?.seoTitle ?? "");
   const [seoDescription, setSeoDescription] = useState(product?.seoDescription ?? "");
+  const [ingredients, setIngredients] = useState<string[]>(product?.ingredients ?? []);
+  const [howToUse, setHowToUse] = useState<string[]>(product?.howToUse ?? []);
+  const [additionalInfo, setAdditionalInfo] = useState(product?.additionalInfo ?? "");
+  const [faqs, setFaqs] = useState<ProductFaqItem[]>(product?.faqs ?? []);
 
   const [selectedCategoryIds, setSelectedCategoryIds] = useState<string[]>(
     product?.categories.map((c) => c.publicId) ?? [],
@@ -225,6 +232,12 @@ export default function AdminProductForm({
       tint: tint.trim(),
       seoTitle: seoTitle.trim() || null,
       seoDescription: seoDescription.trim() || null,
+      ingredients: ingredients.map((i) => i.trim()).filter(Boolean),
+      howToUse: howToUse.map((s) => s.trim()).filter(Boolean),
+      additionalInfo: additionalInfo.trim() || null,
+      faqs: faqs
+        .map((f) => ({ ...f, question: f.question.trim(), answer: f.answer.trim() }))
+        .filter((f) => f.question.length > 0 || f.answer.length > 0),
       categoryIds: selectedCategoryIds,
       primaryCategoryId: primaryCategoryId || null,
       variants: parsedVariants,
@@ -326,7 +339,7 @@ export default function AdminProductForm({
 
       {/* 1. Product Info */}
       <section className="border border-ink/20 bg-paper p-5 sm:p-6">
-        <h2 className="mb-4 font-display text-2xl">Product Information</h2>
+        <h2 className={`mb-4 ${adminType.sectionHeading}`}>Product Information</h2>
         <div className="grid gap-4 sm:grid-cols-2">
           <TextField
             id="prod-name"
@@ -422,7 +435,7 @@ export default function AdminProductForm({
 
       {/* 2. Categories */}
       <section className="border border-ink/20 bg-paper p-5 sm:p-6">
-        <h2 className="mb-2 font-display text-2xl">Categories</h2>
+        <h2 className={`mb-2 ${adminType.sectionHeading}`}>Categories</h2>
         <p className="mb-4 text-sm text-ink/75">
           Assign at least one category before publishing as Active.
         </p>
@@ -468,7 +481,7 @@ export default function AdminProductForm({
       <section className="border border-ink/20 bg-paper p-5 sm:p-6">
         <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
           <div>
-            <h2 className="font-display text-2xl">Variants &amp; Pricing (INR)</h2>
+            <h2 className={adminType.sectionHeading}>Variants &amp; Pricing (INR)</h2>
             <p className="mt-1 text-sm text-ink/75">
               Every product requires at least one active variant before going Active. New variants start at 0 stock; stock adjustments arrive in Phase 3.3C.
             </p>
@@ -484,12 +497,12 @@ export default function AdminProductForm({
           {variants.map((v, idx) => (
             <div key={v.key} className="border border-ink/15 bg-linen/50 p-4">
               <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-                <span className="text-xs font-semibold uppercase tracking-widest text-olive">
+                <span className={adminType.subHeading}>
                   Variant #{idx + 1}
                 </span>
                 <div className="flex items-center gap-3">
                   {v.publicId && (
-                    <Badge tone="neutral">
+                    <Badge tone="neutral" uppercase={false}>
                       Stock: {v.available ?? 0} avail ({v.onHand ?? 0} on hand / {v.reserved ?? 0} res)
                     </Badge>
                   )}
@@ -576,7 +589,7 @@ export default function AdminProductForm({
       <section className="border border-ink/20 bg-paper p-5 sm:p-6">
         <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
           <div>
-            <h2 className="font-display text-2xl">Product Images</h2>
+            <h2 className={adminType.sectionHeading}>Product Images</h2>
             <p className="mt-1 text-sm text-ink/75">
               Select or upload Cloudinary images and arrange their gallery order.
             </p>
@@ -654,7 +667,7 @@ export default function AdminProductForm({
 
       {/* 5. SEO */}
       <section className="border border-ink/20 bg-paper p-5 sm:p-6">
-        <h2 className="mb-4 font-display text-2xl">SEO Metadata</h2>
+        <h2 className={`mb-4 ${adminType.sectionHeading}`}>SEO Metadata</h2>
         <div className="grid gap-4 sm:grid-cols-2">
           <TextField
             id="prod-seo-title"
@@ -672,6 +685,18 @@ export default function AdminProductForm({
           />
         </div>
       </section>
+
+      <AdminSupplementaryFields
+        ingredients={ingredients}
+        onChangeIngredients={setIngredients}
+        howToUse={howToUse}
+        onChangeHowToUse={setHowToUse}
+        additionalInfo={additionalInfo}
+        onChangeAdditionalInfo={setAdditionalInfo}
+        faqs={faqs}
+        onChangeFaqs={setFaqs}
+        disabled={!canWrite || saving}
+      />
 
       {/* Actions */}
       <div className="flex flex-col-reverse gap-3 sm:flex-row sm:items-center sm:justify-between">
@@ -716,6 +741,7 @@ export default function AdminProductForm({
         description={`"${product?.name}" will be hidden from the storefront while preserving order and inventory history.`}
         confirmLabel="Archive"
         busy={actionBusy}
+        typography="sans"
       />
 
       <ConfirmDialog
@@ -726,6 +752,7 @@ export default function AdminProductForm({
         description={`Are you sure you want to permanently delete "${product?.name}" and its variants? This cannot be undone.`}
         confirmLabel="Delete"
         busy={actionBusy}
+        typography="sans"
       />
     </form>
   );

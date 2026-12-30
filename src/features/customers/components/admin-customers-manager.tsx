@@ -6,6 +6,7 @@ import { StatePanel } from "@/components/shared/states";
 import Badge from "@/components/ui/badge";
 import { Button, LinkButton } from "@/components/ui/button";
 import { SelectField, TextField } from "@/components/ui/fields";
+import { adminType } from "@/features/admin/typography";
 import type {
   AdminCustomerListResult,
   AdminCustomerSort,
@@ -34,17 +35,17 @@ const DEFAULT_FILTERS: CustomerFilters = {
 };
 
 function typeBadge(type: AdminCustomerType) {
-  return type === "registered" ? <Badge tone="olive">Registered</Badge> : <Badge tone="stone">Guest</Badge>;
+  return type === "registered" ? <Badge tone="olive" uppercase={false}>Registered</Badge> : <Badge tone="stone" uppercase={false}>Guest</Badge>;
 }
 
 function statusBadge(status: AdminCustomerStatus) {
   switch (status) {
     case "active":
-      return <Badge tone="success">Active</Badge>;
+      return <Badge tone="success" uppercase={false}>Active</Badge>;
     case "inactive":
-      return <Badge tone="error">Inactive</Badge>;
+      return <Badge tone="error" uppercase={false}>Inactive</Badge>;
     default:
-      return <Badge tone="neutral">Not Applicable</Badge>;
+      return <Badge tone="neutral" uppercase={false}>Not Applicable</Badge>;
   }
 }
 
@@ -140,16 +141,16 @@ export default function AdminCustomersManager({ initialData }: { initialData: Ad
       {/* Summary Cards */}
       <div className="grid gap-4 sm:grid-cols-3">
         <div className="border border-ink/20 bg-paper p-5">
-          <p className="text-xs font-semibold uppercase tracking-widest text-olive">Total customers</p>
-          <p className="mt-2 font-display text-3xl">{data.summary.totalCustomers}</p>
+          <p className={adminType.metricLabel}>Total customers</p>
+          <p className={`mt-2 ${adminType.metricValue}`}>{data.summary.totalCustomers}</p>
         </div>
         <div className="border border-ink/20 bg-paper p-5">
-          <p className="text-xs font-semibold uppercase tracking-widest text-olive">Registered accounts</p>
-          <p className="mt-2 font-display text-3xl">{data.summary.registeredCustomers}</p>
+          <p className={adminType.metricLabel}>Registered accounts</p>
+          <p className={`mt-2 ${adminType.metricValue}`}>{data.summary.registeredCustomers}</p>
         </div>
         <div className="border border-ink/20 bg-paper p-5">
-          <p className="text-xs font-semibold uppercase tracking-widest text-olive">Guest customers</p>
-          <p className="mt-2 font-display text-3xl">{data.summary.guestCustomers}</p>
+          <p className={adminType.metricLabel}>Guest customers</p>
+          <p className={`mt-2 ${adminType.metricValue}`}>{data.summary.guestCustomers}</p>
         </div>
       </div>
 
@@ -215,7 +216,7 @@ export default function AdminCustomersManager({ initialData }: { initialData: Ad
 
       {error && (
         <div className="border border-ink/20 bg-paper">
-          <StatePanel icon="alert" tone="error" title="Could not load customers">
+          <StatePanel icon="alert" tone="error" typography="sans" title="Could not load customers">
             <p>{error}</p>
           </StatePanel>
         </div>
@@ -224,7 +225,7 @@ export default function AdminCustomersManager({ initialData }: { initialData: Ad
       {/* Results */}
       {data.items.length === 0 ? (
         <div className="border border-ink/20 bg-paper">
-          <StatePanel icon="user" title="No customers found">
+          <StatePanel icon="user" typography="sans" title="No customers found">
             <p>Try adjusting your search query or filters.</p>
           </StatePanel>
         </div>
@@ -232,17 +233,17 @@ export default function AdminCustomersManager({ initialData }: { initialData: Ad
         <>
           {/* Desktop Table */}
           <div className="hidden overflow-x-auto border border-ink/20 bg-paper lg:block">
-            <table className="w-full border-collapse text-left text-sm">
+            <table className={`w-full border-collapse text-left ${adminType.tableBody}`}>
               <thead>
-                <tr className="border-b border-ink/15 bg-linen/60 text-xs font-semibold uppercase tracking-wider text-ink/75">
-                  <th className="px-4 py-3">Customer</th>
-                  <th className="px-4 py-3">Contact</th>
-                  <th className="px-4 py-3">Type</th>
-                  <th className="px-4 py-3">Since</th>
-                  <th className="px-4 py-3 text-right">Orders</th>
-                  <th className="px-4 py-3 text-right">Lifetime spend</th>
-                  <th className="px-4 py-3">Status</th>
-                  <th className="px-4 py-3 text-right">Action</th>
+                <tr className={`${adminType.tableHeadRow} bg-linen/60`}>
+                  <th className="whitespace-nowrap px-4 py-3">Customer</th>
+                  <th className="whitespace-nowrap px-4 py-3">Contact</th>
+                  <th className="whitespace-nowrap px-4 py-3">Type</th>
+                  <th className="whitespace-nowrap px-4 py-3">Since</th>
+                  <th className="whitespace-nowrap px-4 py-3 text-right">Orders</th>
+                  <th className="whitespace-nowrap px-4 py-3 text-right">Lifetime spend</th>
+                  <th className="whitespace-nowrap px-4 py-3">Status</th>
+                  <th className="whitespace-nowrap px-4 py-3 text-right">Action</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-ink/10">
@@ -266,8 +267,8 @@ export default function AdminCustomersManager({ initialData }: { initialData: Ad
                           {c.customerType === "registered" ? "Registered" : "First order"}
                         </p>
                       </td>
-                      <td className="px-4 py-3.5 text-right font-medium">{c.totalOrders}</td>
-                      <td className="px-4 py-3.5 text-right font-semibold">{formatMoney(c.lifetimeSpentPaise)}</td>
+                      <td className="px-4 py-3.5 text-right font-medium tabular-nums">{c.totalOrders}</td>
+                      <td className="px-4 py-3.5 text-right font-semibold tabular-nums">{formatMoney(c.lifetimeSpentPaise)}</td>
                       <td className="px-4 py-3.5">{statusBadge(c.accountStatus)}</td>
                       <td className="px-4 py-3.5 text-right">
                         <LinkButton href={detailHref} variant="outline" className="min-h-9 px-3 py-1.5 text-xs">

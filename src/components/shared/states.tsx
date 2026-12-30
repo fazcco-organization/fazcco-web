@@ -9,15 +9,21 @@ type StateProps = {
   icon?: IconName;
   action?: { href: string; label: string };
   tone?: "neutral" | "error";
+  typography?: "display" | "sans";
   className?: string;
 };
 
 /** Shared empty / error / unavailable panel. */
-export function StatePanel({ title, children, icon = "bag", action, tone = "neutral", className = "" }: StateProps) {
+export function StatePanel({ title, children, icon = "bag", action, tone = "neutral", typography = "display", className = "" }: StateProps) {
+  const titleClass =
+    typography === "sans"
+      ? "font-sans text-xl font-semibold leading-[1.3] tracking-[-0.015em] sm:text-2xl"
+      : "font-display text-2xl leading-tight sm:text-3xl";
+
   return (
     <div role={tone === "error" ? "alert" : undefined} className={`mx-auto flex max-w-xl flex-col items-center px-2 py-14 text-center ${className}`}>
       <Icon name={icon} className={`mb-4 size-9 ${tone === "error" ? "text-error" : ""}`} />
-      <h2 className="font-display text-2xl leading-tight sm:text-3xl">{title}</h2>
+      <h2 className={titleClass}>{title}</h2>
       {children && <div className="mt-3 text-sm leading-6">{children}</div>}
       {action && <LinkButton href={action.href} className="mt-6">{action.label} <Icon name="arrow" /></LinkButton>}
     </div>

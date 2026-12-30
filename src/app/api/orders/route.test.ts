@@ -5,11 +5,13 @@ const {
   getAuthoritativeCartMock,
   resolveCartOwnerMock,
   assertSameOriginMock,
+  enforceRateLimitMock,
 } = vi.hoisted(() => ({
   createPendingOrderMock: vi.fn(),
   getAuthoritativeCartMock: vi.fn(),
   resolveCartOwnerMock: vi.fn(),
   assertSameOriginMock: vi.fn(),
+  enforceRateLimitMock: vi.fn(),
 }));
 
 vi.mock("@/features/orders/service", () => ({
@@ -27,6 +29,10 @@ vi.mock("@/lib/auth/csrf", () => ({
 
 vi.mock("@/lib/auth/customer-auth", () => ({
   requireCustomer: vi.fn(),
+}));
+
+vi.mock("@/lib/auth/rate-limit", () => ({
+  enforceRateLimit: enforceRateLimitMock,
 }));
 
 vi.mock("@/lib/http", async () => {
@@ -53,6 +59,7 @@ const validAddress = {
 describe("POST /api/orders (Buy Now & Bag modes)", () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    enforceRateLimitMock.mockResolvedValue(undefined);
     createPendingOrderMock.mockResolvedValue({
       order: { orderNumber: "FZC-20261228-ABCDEF" },
       trackingToken: "tok_1234567890",

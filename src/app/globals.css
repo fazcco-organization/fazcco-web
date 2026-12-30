@@ -25,6 +25,7 @@
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
     -webkit-text-size-adjust: 100%;
+    font-family: var(--font-sans);
   }
 
   body {
@@ -32,6 +33,15 @@
     color: var(--color-ink);
     font-family: var(--font-sans);
     overflow-x: clip;
+  }
+
+  button,
+  input,
+  select,
+  textarea,
+  optgroup,
+  dialog {
+    font-family: inherit;
   }
 
   button:not(:disabled) {
@@ -59,5 +69,100 @@
       scroll-behavior: auto !important;
       transition-duration: 0.01ms !important;
     }
+  }
+}
+
+/* Subtle custom scrollbars for pointer devices; mobile keeps native touch scrolling */
+@media (pointer: fine) {
+  @supports (-moz-appearance: none) {
+    html,
+    * {
+      scrollbar-width: thin;
+      scrollbar-color: rgba(63, 67, 48, 0.34) transparent;
+    }
+  }
+
+  ::-webkit-scrollbar {
+    width: 7px;
+    height: 7px;
+  }
+
+  ::-webkit-scrollbar-track {
+    background: transparent;
+  }
+
+  ::-webkit-scrollbar-thumb {
+    background-color: rgba(63, 67, 48, 0.32);
+    border-radius: 9999px;
+    transition: background-color 200ms ease;
+  }
+
+  ::-webkit-scrollbar-thumb:hover {
+    background-color: rgba(118, 92, 36, 0.62);
+  }
+
+  ::-webkit-scrollbar-thumb:active {
+    background-color: rgba(163, 108, 23, 0.78);
+  }
+
+  ::-webkit-scrollbar-button {
+    display: none;
+    width: 0;
+    height: 0;
+  }
+
+  ::-webkit-scrollbar-corner {
+    background: transparent;
+  }
+}
+
+@page {
+  size: A4 portrait;
+  margin: 8mm;
+}
+
+@media print {
+  html,
+  body {
+    background: #ffffff !important;
+    color: #000000 !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    height: auto !important;
+    overflow: visible !important;
+  }
+
+  body[data-printing-slips="true"] > * {
+    display: none !important;
+  }
+
+  body[data-printing-slips="true"] > #shipping-slips-print-root {
+    display: block !important;
+    position: static !important;
+    width: 100% !important;
+  }
+
+  .shipping-slip-page {
+    display: grid !important;
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+    grid-template-rows: repeat(3, minmax(0, 1fr)) !important;
+    gap: 4mm !important;
+    width: 100% !important;
+    height: 279mm !important;
+    box-sizing: border-box !important;
+    page-break-after: always !important;
+    break-after: page !important;
+  }
+
+  .shipping-slip-page:last-child {
+    page-break-after: auto !important;
+    break-after: auto !important;
+  }
+
+  .shipping-slip-card {
+    min-height: 0 !important;
+    box-sizing: border-box !important;
+    break-inside: avoid !important;
+    page-break-inside: avoid !important;
   }
 }

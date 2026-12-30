@@ -7,6 +7,7 @@ import { Button, LinkButton } from "@/components/ui/button";
 import { SelectField, TextAreaField, TextField } from "@/components/ui/fields";
 import Icon from "@/components/ui/icon";
 import { ConfirmDialog } from "@/components/ui/modal";
+import { adminType } from "@/features/admin/typography";
 import type { OrderStatus } from "@/lib/db/schema/commerce";
 import { formatMoney } from "@/lib/money";
 import type { AdminOrderDetailDto } from "../admin-service";
@@ -211,6 +212,11 @@ export default function AdminOrderDetail({
     (order.status === "payment_review" ||
       order.paymentStatus === "authorized" ||
       refunds.some((r) => r.status === "pending" || r.status === "uncertain"));
+  const canConfirmCodCash =
+    canWrite &&
+    order.paymentStatus === "pending" &&
+    !["cancelled", "refunded", "pending_payment"].includes(order.status) &&
+    order.payments.some((p) => p.provider === "cod");
 
   async function handleRecoverFulfill() {
     if (recoveryBusy) return;
@@ -300,20 +306,47 @@ export default function AdminOrderDetail({
     }
   }
 
+  async function handleConfirmCodCashCollected() {
+    if (recoveryBusy || !canConfirmCodCash) return;
+    setRecoveryBusy(true);
+    setError(null);
+    setSuccess(null);
+    try {
+      const res = await fetch(`/api/admin/orders/${encodeURIComponent(order.orderNumber)}/cod-collected`, {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({}),
+      });
+      const json = await res.json();
+      if (!res.ok) {
+        setError(json.error?.message ?? "Could not confirm COD cash collection.");
+        return;
+      }
+      setOrder(json.order as AdminOrderDetailDto);
+      setSuccess("COD cash collection confirmed and marked paid.");
+    } catch {
+      setError("Unable to reach the server. Please try again.");
+    } finally {
+      setRecoveryBusy(false);
+    }
+  }
+
   return (
     <div className="space-y-8">
       {/* Header Summary */}
       <div className="flex flex-wrap items-start justify-between gap-4 border border-ink/20 bg-paper p-5">
         <div className="space-y-2">
           <div className="flex flex-wrap items-center gap-2.5">
-            <h1 className="font-display text-3xl leading-tight tracking-[-.03em] sm:text-4xl">
+            <h1 className={adminType.pageTitle}>
               {order.orderNumber}
             </h1>
-            <Badge tone={orderStatusTone(order.status)}>{formatStatusLabel(order.status)}</Badge>
-            <Badge tone={paymentStatusTone(order.paymentStatus)}>
+            <Badge tone={orderStatusTone(order.status)} uppercase={false}>{formatStatusLabel(order.status)}</Badge>
+            <Badge tone={paymentStatusTone(order.paymentStatus)} uppercase={false}>
               Payment: {formatStatusLabel(order.paymentStatus)}
             </Badge>
-            <Badge tone={order.customerType === "registered" ? "stone" : "neutral"}>{order.customerType}</Badge>
+            <Badge tone={order.customerType === "registered" ? "stone" : "neutral"} uppercase={false}>
+              {formatStatusLabel(order.customerType)}
+            </Badge>
           </div>
           <p className="text-sm text-ink/75">
             Placed {formatOrderDateTime(order.createdAt)} · Last updated {formatOrderDateTime(order.updatedAt)}
@@ -344,24 +377,24 @@ export default function AdminOrderDetail({
           {/* Order Items */}
           <section aria-labelledby="order-items-heading" className="border border-ink/20 bg-paper">
             <div className="border-b border-ink/15 px-5 py-4">
-              <h2 id="order-items-heading" className="font-display text-2xl">
+              <h2 id="order-items-heading" className={adminType.sectionHeading}>
                 Order Items
               </h2>
             </div>
 
             {order.items.length === 0 ? (
-              <StatePanel icon="package" title="No items recorded" className="py-8" />
+              <StatePanel icon="package" typography="sans" title="No items recorded" className="py-8" />
             ) : (
               <>
                 <div className="hidden overflow-x-auto sm:block">
-                  <table className="w-full border-collapse text-left text-sm">
+                  <table className={`w-full border-collapse text-left ${adminType.tableBody}`}>
                     <thead>
-                      <tr className="border-b border-ink/15 text-xs font-semibold uppercase tracking-widest text-ink/75">
-                        <th className="px-5 py-3">Product</th>
-                        <th className="px-5 py-3">SKU</th>
-                        <th className="px-5 py-3 text-right">Unit price</th>
-                        <th className="px-5 py-3 text-right">Qty</th>
-                        <th className="px-5 py-3 text-right">Line total</th>
+                      <tr className={adminType.tableHeadRow}>
+                        <th className="whitespace-nowrap px-5 py-3">Product</th>
+                        <th className="whitespace-nowrap px-5 py-3">SKU</th>
+                        <th className="whitespace-nowrap px-5 py-3 text-right">Unit price</th>
+                        <th className="whitespace-nowrap px-5 py-3 text-right">Qty</th>
+                        <th className="whitespace-nowrap px-5 py-3 text-right">Line total</th>
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-ink/10">
@@ -433,7 +466,7 @@ export default function AdminOrderDetail({
 
           {/* Status Timeline & History */}
           <section aria-labelledby="order-history-heading" className="border border-ink/20 bg-paper p-5">
-            <h2 id="order-history-heading" className="font-display text-2xl">
+            <h2 id="order-history-heading" className={adminType.sectionHeading}>
               Fulfillment &amp; Status History
             </h2>
 
@@ -448,7 +481,7 @@ export default function AdminOrderDetail({
             )}
 
             <div className="mt-6 border-t border-ink/15 pt-5">
-              <h3 className="text-xs font-semibold uppercase tracking-widest text-ink/75">Audit Trail</h3>
+              <h3 className={adminType.subHeading}>Audit Trail</h3>
               {order.statusHistory.length === 0 ? (
                 <p className="mt-3 text-sm text-ink/70">No status transitions recorded.</p>
               ) : (
@@ -480,7 +513,7 @@ export default function AdminOrderDetail({
           {/* Status Transition Panel */}
           {canWrite && (
             <section aria-labelledby="order-transition-heading" className="border border-ink/20 bg-paper p-5">
-              <h2 id="order-transition-heading" className="font-display text-2xl">
+              <h2 id="order-transition-heading" className={adminType.sectionHeading}>
                 Update Status
               </h2>
 
@@ -545,7 +578,7 @@ export default function AdminOrderDetail({
 
           {/* Shipping & Tracking Information */}
           <section aria-labelledby="order-tracking-heading" className="border border-ink/20 bg-paper p-5">
-            <h2 id="order-tracking-heading" className="font-display text-2xl">
+            <h2 id="order-tracking-heading" className={adminType.sectionHeading}>
               Shipping &amp; Tracking Information
             </h2>
             {canWrite ? (
@@ -595,16 +628,16 @@ export default function AdminOrderDetail({
             ) : (
               <dl className="mt-4 space-y-2 text-sm">
                 <div>
-                  <dt className="text-xs font-semibold uppercase tracking-widest text-ink/65">Courier</dt>
+                  <dt className={adminType.fieldLabelMeta}>Courier</dt>
                   <dd className="mt-0.5">{order.courierName ?? "Not assigned"}</dd>
                 </div>
                 <div>
-                  <dt className="text-xs font-semibold uppercase tracking-widest text-ink/65">Tracking ID</dt>
+                  <dt className={adminType.fieldLabelMeta}>Tracking ID</dt>
                   <dd className="mt-0.5 font-mono text-xs">{order.trackingId ?? "Not assigned"}</dd>
                 </div>
                 {order.trackingUrl && (
                   <div>
-                    <dt className="text-xs font-semibold uppercase tracking-widest text-ink/65">Tracking URL</dt>
+                    <dt className={adminType.fieldLabelMeta}>Tracking URL</dt>
                     <dd className="mt-0.5 break-all">
                       <a href={order.trackingUrl} target="_blank" rel="noopener noreferrer" className="underline">
                         {order.trackingUrl}
@@ -614,7 +647,7 @@ export default function AdminOrderDetail({
                 )}
                 {order.estimatedDeliveryDate && (
                   <div>
-                    <dt className="text-xs font-semibold uppercase tracking-widest text-ink/65">Estimated delivery</dt>
+                    <dt className={adminType.fieldLabelMeta}>Estimated delivery</dt>
                     <dd className="mt-0.5">{order.estimatedDeliveryDate}</dd>
                   </div>
                 )}
@@ -624,12 +657,12 @@ export default function AdminOrderDetail({
 
           {/* Customer & Shipping Address */}
           <section aria-labelledby="order-customer-heading" className="border border-ink/20 bg-paper p-5">
-            <h2 id="order-customer-heading" className="font-display text-2xl">
+            <h2 id="order-customer-heading" className={adminType.sectionHeading}>
               Customer &amp; Delivery
             </h2>
             <dl className="mt-4 space-y-2 text-sm">
               <div>
-                <dt className="text-xs font-semibold uppercase tracking-widest text-ink/65">Customer</dt>
+                <dt className={adminType.fieldLabelMeta}>Customer</dt>
                 <dd className="mt-0.5 font-medium">
                   {order.customerName} ({order.customerType})
                 </dd>
@@ -638,7 +671,7 @@ export default function AdminOrderDetail({
 
               {order.shippingAddress && (
                 <div className="border-t border-ink/10 pt-3">
-                  <dt className="text-xs font-semibold uppercase tracking-widest text-ink/65">Shipping address</dt>
+                  <dt className={adminType.fieldLabelMeta}>Shipping address</dt>
                   <dd className="mt-1 font-medium">{order.shippingAddress.fullName}</dd>
                   <dd>{order.shippingAddress.phone}</dd>
                   <dd className="mt-1 text-ink/85">
@@ -657,7 +690,7 @@ export default function AdminOrderDetail({
 
               {order.customerNotes && (
                 <div className="border-t border-ink/10 pt-3">
-                  <dt className="text-xs font-semibold uppercase tracking-widest text-ink/65">Customer notes</dt>
+                  <dt className={adminType.fieldLabelMeta}>Customer notes</dt>
                   <dd className="mt-1 text-ink/85">{order.customerNotes}</dd>
                 </div>
               )}
@@ -666,12 +699,14 @@ export default function AdminOrderDetail({
 
           {/* Payment Information */}
           <section aria-labelledby="order-payment-heading" className="border border-ink/20 bg-paper p-5">
-            <h2 id="order-payment-heading" className="font-display text-2xl">
+            <h2 id="order-payment-heading" className={adminType.sectionHeading}>
               Payment Details
             </h2>
             <p className="mt-2 text-sm">
               Current status:{" "}
-              <Badge tone={paymentStatusTone(order.paymentStatus)}>{formatStatusLabel(order.paymentStatus)}</Badge>
+              <Badge tone={paymentStatusTone(order.paymentStatus)} uppercase={false}>
+                {formatStatusLabel(order.paymentStatus)}
+              </Badge>
             </p>
             {order.payments.length === 0 ? (
               <p className="mt-3 text-xs text-ink/70">No payment gateway records recorded for this order yet.</p>
@@ -692,9 +727,9 @@ export default function AdminOrderDetail({
               </ul>
             )}
 
-            {(order.status === "payment_review" || refunds.length > 0 || canIssueRefund || canReconcile) && (
+            {(order.status === "payment_review" || refunds.length > 0 || canIssueRefund || canReconcile || canConfirmCodCash) && (
               <div className="mt-4 space-y-3 border-t border-ink/15 pt-4">
-                <h3 className="text-xs font-semibold uppercase tracking-widest text-ink/75">
+                <h3 className={adminType.subHeading}>
                   Payment Recovery &amp; Refunds
                 </h3>
 
@@ -730,6 +765,7 @@ export default function AdminOrderDetail({
                         <div className="flex items-center justify-between font-semibold">
                           <span>Full Refund ({formatMoney(ref.amountPaise)})</span>
                           <Badge
+                            uppercase={false}
                             tone={
                               ref.status === "processed"
                                 ? "success"
@@ -738,7 +774,7 @@ export default function AdminOrderDetail({
                                   : "gold"
                             }
                           >
-                            {ref.status}
+                            {formatStatusLabel(ref.status)}
                           </Badge>
                         </div>
                         {ref.providerRefundId && <p className="mt-1 text-ink/75">Refund ref: {ref.providerRefundId}</p>}
@@ -804,12 +840,23 @@ export default function AdminOrderDetail({
                     {recoveryBusy ? "Reconciling…" : "Reconcile with Razorpay"}
                   </Button>
                 )}
+
+                {canConfirmCodCash && (
+                  <Button
+                    variant="outline"
+                    className="w-full"
+                    onClick={() => void handleConfirmCodCashCollected()}
+                    disabled={recoveryBusy}
+                  >
+                    {recoveryBusy ? "Confirming…" : "Confirm COD Cash Collected"}
+                  </Button>
+                )}
               </div>
             )}
 
             {(paymentEvents.length > 0 || investigationLogs.length > 0) && (
               <div className="mt-4 space-y-2 border-t border-ink/15 pt-4 text-xs">
-                <h3 className="font-semibold uppercase tracking-widest text-ink/75">
+                <h3 className={adminType.subHeading}>
                   Gateway Events &amp; Investigation
                 </h3>
                 {paymentEvents.map((ev) => (
@@ -837,7 +884,7 @@ export default function AdminOrderDetail({
 
           {/* Inventory Reservations */}
           <section aria-labelledby="order-reservations-heading" className="border border-ink/20 bg-paper p-5">
-            <h2 id="order-reservations-heading" className="font-display text-2xl">
+            <h2 id="order-reservations-heading" className={adminType.sectionHeading}>
               Inventory Reservations
             </h2>
             {order.reservationExpiresAt && (
@@ -853,8 +900,11 @@ export default function AdminOrderDetail({
                   <li key={res.publicId} className="border border-ink/15 p-3 text-xs">
                     <div className="flex items-center justify-between gap-2 font-semibold">
                       <span>{res.sku ?? res.variantPublicId ?? "Variant"}</span>
-                      <Badge tone={res.status === "committed" ? "success" : res.status === "active" ? "gold" : "neutral"}>
-                        {res.status}
+                      <Badge
+                        uppercase={false}
+                        tone={res.status === "committed" ? "success" : res.status === "active" ? "gold" : "neutral"}
+                      >
+                        {formatStatusLabel(res.status)}
                       </Badge>
                     </div>
                     <p className="mt-1 text-ink/75">
@@ -879,6 +929,7 @@ export default function AdminOrderDetail({
         description={getOrderStatusTransitionDescription(order, effectiveSelectedStatus)}
         confirmLabel={submitting ? "Updating…" : "Confirm update"}
         busy={submitting}
+        typography="sans"
       />
 
       <ConfirmDialog
@@ -902,6 +953,7 @@ export default function AdminOrderDetail({
         }
         confirmLabel={recoveryBusy ? "Processing…" : recoveryAction === "refund" ? "Confirm refund" : "Confirm fulfillment"}
         busy={recoveryBusy}
+        typography="sans"
       />
     </div>
   );
