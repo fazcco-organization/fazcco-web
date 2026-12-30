@@ -2,6 +2,7 @@ import type { Metadata, Viewport } from "next";
 import { Bodoni_Moda, Cinzel, Manrope, Playfair_Display } from "next/font/google";
 import ScrollToTop from "@/components/shared/scroll-to-top";
 import { siteConfig } from "@/config/site";
+import { EDITORIAL_IMAGES } from "@/lib/editorial-images";
 import "./globals.css";
 
 const sans = Manrope({ subsets: ["latin"], weight: ["400", "500", "600", "700"], variable: "--font-manrope", display: "swap" });
@@ -13,7 +14,7 @@ export const metadata: Metadata = {
   metadataBase: new URL(siteConfig.url),
   title: { default: `${siteConfig.name} — ${siteConfig.tagline}`, template: `%s | ${siteConfig.name}` },
   description: siteConfig.description,
-  openGraph: { type: "website", siteName: siteConfig.name, images: [{ url: "/images/hero.webp" }] },
+  openGraph: { type: "website", siteName: siteConfig.name, images: [{ url: EDITORIAL_IMAGES["hero-campaign"] }] },
   icons: { icon: "/favicon.png" },
 };
 

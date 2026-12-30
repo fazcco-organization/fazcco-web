@@ -17,10 +17,10 @@ const heading = "text-[clamp(1.8rem,3.6vw,3.5rem)] font-semibold leading-[1.02] 
 const copy = "text-sm leading-[1.6] lg:text-[15px]";
 
 const routineTiles: { name: string; image: EditorialImageKey }[] = [
-  { name: "Cleanse", image: "wash-editorial" },
-  { name: "Tone", image: "serum-editorial" },
-  { name: "Moisturize", image: "ritual" },
-  { name: "Night care", image: "range-editorial" },
+  { name: "Cleanse", image: "skincare-routine" },
+  { name: "Tone", image: "cream-jar-campaign" },
+  { name: "Moisturize", image: "ingredients-campaign" },
+  { name: "Night care", image: "skincare-collection" },
 ];
 
 export default async function HomePage() {
@@ -31,7 +31,8 @@ export default async function HomePage() {
         aria-labelledby="hero-title"
         className="relative isolate h-[100svh] min-h-[540px] w-full overflow-hidden bg-[#75523e]"
       >
-        <Photo src={EDITORIAL_IMAGES.eye} alt="" priority sizes="100vw" className="absolute inset-0 -z-20" imgClassName="object-cover object-[center_42%]" />
+        <Photo src={EDITORIAL_IMAGES["hero-campaign"]} alt="" priority sizes="100vw" className="absolute inset-0 -z-20" imgClassName="object-cover object-[center_35%]" />
+        <div aria-hidden="true" className="pointer-events-none absolute inset-0 -z-10 bg-gradient-to-t from-[#2a190e]/55 via-transparent to-[#2a190e]/20" />
         <h1
           id="hero-title"
           className="absolute inset-x-[4%] bottom-[clamp(20px,4.5vh,48px)] text-center font-brand text-[clamp(3.5rem,17vw,20.5rem)] font-semibold uppercase leading-[0.82] tracking-[0.02em] text-[#fffaf0] drop-shadow-[0_4px_24px_rgba(32,18,10,0.45)] select-none"
@@ -49,16 +50,16 @@ export default async function HomePage() {
           </div>
           <Link href="/#routine" className={buttonStyles.pill}>Discover the ritual</Link>
         </div>
-        <Photo src={EDITORIAL_IMAGES.open} alt="Open FAZCCO moisturizer jar with its gold lid suspended above it" sizes="(min-width:640px) 50vw, 90vw" className="aspect-[1.16] w-full sm:aspect-[1.12]" imgClassName="object-[center_57%]" />
+        <Photo src={EDITORIAL_IMAGES["cream-jar-campaign"]} alt="Open FAZCCO moisturizer jar with its gold lid suspended above it" sizes="(min-width:640px) 50vw, 90vw" className="aspect-[1.2] w-full sm:aspect-[1.18]" imgClassName="object-center" />
       </section>
 
       <section aria-labelledby="care-title" className={`${inset} grid grid-cols-2 gap-3 pb-12 sm:grid-cols-3 sm:gap-[2%] sm:pb-[8%]`}>
-        <Link href="/search?q=serum" className="block overflow-hidden"><Photo src={EDITORIAL_IMAGES["serum-editorial"]} alt="Explore FAZCCO Serum" sizes="(min-width:640px) 25vw, 45vw" className="aspect-[.76] h-full w-full" /></Link>
-        <Link href="/search?q=face%20wash" className="block overflow-hidden"><Photo src={EDITORIAL_IMAGES["wash-editorial"]} alt="Explore FAZCCO Face Wash" sizes="(min-width:640px) 25vw, 45vw" className="aspect-[.76] h-full w-full" /></Link>
+        <Link href="/search?q=serum" className="block overflow-hidden"><Photo src={EDITORIAL_IMAGES["serum-campaign"]} alt="Explore FAZCCO Serum" sizes="(min-width:640px) 25vw, 45vw" className="aspect-[.76] h-full w-full" /></Link>
+        <Link href="/search?q=face%20wash" className="block overflow-hidden"><Photo src={EDITORIAL_IMAGES["moisturizer-campaign"]} alt="Explore FAZCCO Face Wash" sizes="(min-width:640px) 25vw, 45vw" className="aspect-[.76] h-full w-full" /></Link>
         <div className="col-span-2 flex flex-col gap-4 sm:col-span-1">
           <h2 id="care-title" className={`${heading} max-w-[10ch]`}>Pure care by nature</h2>
           <p className={`max-w-[36ch] ${copy}`}>From a fresh cleanse to a final touch of moisture, these are the small steps that make up a daily skincare ritual.</p>
-          <Photo src={EDITORIAL_IMAGES["range-editorial"]} alt="FAZCCO skincare jars and bottles arranged on stone" sizes="(min-width:640px) 30vw, 90vw" className="mt-auto aspect-[2.15] w-full" />
+          <Photo src={EDITORIAL_IMAGES["skincare-collection"]} alt="FAZCCO skincare jars and bottles arranged on stone" sizes="(min-width:640px) 30vw, 90vw" className="mt-auto aspect-[1.85] w-full" />
         </div>
       </section>
 
@@ -70,8 +71,8 @@ export default async function HomePage() {
           <h2 id="range-title" className={`${heading} max-w-[12ch]`}>All-in-one skincare routine</h2>
           <p className={`mt-3 max-w-[32ch] ${copy}`}>The essentials for day and night, brought together in one collection.</p>
         </div>
-        <Photo src={EDITORIAL_IMAGES["routine-editorial"]} alt="Three skincare bottles in ivory, beige, and muted olive" sizes="(min-width:640px) 45vw, 90vw" className="col-span-2 aspect-[1.93] w-full sm:col-span-1 sm:w-[86%]" />
-        <Photo src={EDITORIAL_IMAGES["range-editorial"]} alt="A line of FAZCCO skincare essentials" sizes="(min-width:640px) 45vw, 90vw" className="col-span-2 aspect-[1.85] w-full sm:col-span-1 sm:mt-[19%] sm:translate-x-[17%]" />
+        <Photo src={EDITORIAL_IMAGES["skincare-routine"]} alt="Three FAZCCO skincare bottles in ivory, beige, and muted olive" sizes="(min-width:640px) 45vw, 90vw" className="col-span-2 aspect-[1.8] w-full sm:col-span-1 sm:w-[86%]" />
+        <Photo src={EDITORIAL_IMAGES["skincare-collection"]} alt="A line of FAZCCO skincare essentials" sizes="(min-width:640px) 45vw, 90vw" className="col-span-2 aspect-[1.8] w-full sm:col-span-1 sm:mt-[19%] sm:translate-x-[17%]" />
         <div className="col-span-2 self-end sm:col-span-1 sm:ml-[19%]">
           <p className={`mb-4 max-w-[35ch] ${copy}`}>Choose the steps your routine needs, from Face Wash and Rice Water Toner to moisturizer, masks, and evening care.</p>
           <Link href="/products" className={buttonStyles.pillOutline}>View catalog</Link>
@@ -79,10 +80,10 @@ export default async function HomePage() {
       </section>
 
       <section id="ingredients" className={`${inset} relative isolate grid scroll-mt-4 items-center gap-6 overflow-hidden bg-[#633c29] py-8 text-[#fffaf0] sm:grid-cols-2 sm:gap-[4%] sm:py-[4%]`}>
-        <Photo src={EDITORIAL_IMAGES.eye} alt="" sizes="100vw" className="absolute inset-0 -z-20" imgClassName="scale-x-[-1] object-[center_44%]" />
+        <Photo src={EDITORIAL_IMAGES["recommended-campaign"]} alt="" sizes="100vw" className="absolute inset-0 -z-20" imgClassName="scale-x-[-1] object-[center_44%]" />
         <div className="absolute inset-0 -z-10 bg-[#311a10]/55" />
         <div className="relative">
-          <Photo src={EDITORIAL_IMAGES.ritual} alt="FAZCCO moisturizer with a dab of cream beside it" sizes="(min-width:640px) 45vw, 90vw" className="aspect-square w-full" />
+          <Photo src={EDITORIAL_IMAGES["ingredients-campaign"]} alt="FAZCCO moisturizer with a dab of cream beside it" sizes="(min-width:640px) 45vw, 90vw" className="aspect-square w-full" />
           <span className="absolute right-3 top-3 rounded-full bg-olive px-3 py-1.5 text-xs font-semibold text-white sm:right-[7%] sm:top-[6%]">Hyaluronic acid</span>
           <span className="absolute left-3 top-[32%] rounded-full bg-olive px-3 py-1.5 text-xs font-semibold text-white sm:left-[5%]">Vitamin C</span>
           <span className="absolute bottom-[14%] left-3 rounded-full bg-olive px-3 py-1.5 text-xs font-semibold text-white sm:left-[5%]">Niacinamide</span>
@@ -96,8 +97,8 @@ export default async function HomePage() {
 
       <section id="routine" className={`${inset} scroll-mt-4 pb-14 pt-10 sm:pb-[10%] sm:pt-[8%]`}>
         <h2 className="mb-9 font-editorial text-[clamp(2.5rem,10vw,9rem)] leading-[.82] tracking-[-.09em] text-[#626b55] sm:-mx-[7%] sm:mb-[11%]">
-          <span className="flex items-center justify-end gap-[2%]"><Photo src={EDITORIAL_IMAGES.ritual} alt="" sizes="30vw" className="hidden aspect-[2.8] w-[27%] sm:block" /><span className="whitespace-nowrap">Gentle care.</span></span>
-          <span className="mt-2 flex items-center gap-[2%]"><span className="whitespace-nowrap">Real balance.</span><Photo src={EDITORIAL_IMAGES.eye} alt="" sizes="12vw" className="hidden aspect-square w-[10%] sm:block" /><Photo src={EDITORIAL_IMAGES.hero} alt="" sizes="12vw" className="hidden aspect-square w-[10%] sm:block" imgClassName="object-right" /></span>
+          <span className="flex items-center justify-end gap-[2%]"><Photo src={EDITORIAL_IMAGES["promotional-banner"]} alt="" sizes="30vw" className="hidden aspect-[2.8] w-[27%] sm:block" /><span className="whitespace-nowrap">Gentle care.</span></span>
+          <span className="mt-2 flex items-center gap-[2%]"><span className="whitespace-nowrap">Real balance.</span><Photo src={EDITORIAL_IMAGES["ingredients-campaign"]} alt="" sizes="12vw" className="hidden aspect-square w-[10%] sm:block" /><Photo src={EDITORIAL_IMAGES["hero-campaign"]} alt="" sizes="12vw" className="hidden aspect-square w-[10%] sm:block" imgClassName="object-right" /></span>
         </h2>
         <div className="grid grid-cols-2 items-center gap-3 sm:grid-cols-3 sm:gap-[2%]">
           <h3 className={`${heading} col-span-2 max-w-[12ch] sm:col-span-1`}>A step-by-step skincare ritual</h3>
@@ -116,7 +117,7 @@ export default async function HomePage() {
 
       <section id="collection" aria-labelledby="recommended-title" className="scroll-mt-4 pb-14 pl-[8.3%] max-sm:pl-0 sm:pb-[13%]">
         <div className="relative isolate overflow-hidden bg-[#62452e] py-7 text-[#fffaf0] sm:py-[5%]">
-          <Photo src={EDITORIAL_IMAGES.hero} alt="" sizes="100vw" className="absolute inset-0 -z-20" imgClassName="object-[right_55%]" />
+          <Photo src={EDITORIAL_IMAGES["recommended-campaign"]} alt="" sizes="100vw" className="absolute inset-0 -z-20" imgClassName="object-[right_55%]" />
           <div className="absolute inset-0 -z-10 bg-[#2e2015]/55" />
           {featured.status === "ok" && featured.data.length > 0 ? (
             <Shelf title="Recommended products" intro="A few essentials to get you started.">
@@ -144,7 +145,7 @@ export default async function HomePage() {
       </section>
 
       <section aria-label="FAZCCO philosophy" className={`${inset} relative isolate grid min-h-[210px] grid-cols-[.7fr_1.3fr] items-center gap-4 bg-[#d8cbb5] py-8 sm:min-h-0 sm:py-[6%]`}>
-        <Photo src={EDITORIAL_IMAGES.cream} alt="" sizes="100vw" className="absolute inset-0 -z-20" />
+        <Photo src={EDITORIAL_IMAGES["promotional-banner"]} alt="" sizes="100vw" className="absolute inset-0 -z-20" />
         <div className="absolute inset-0 -z-10 bg-gradient-to-r from-transparent to-[#f4eade]/70" />
         <Butterfly className="mx-auto w-[72%] max-w-44 text-[#f8f3e9] drop-shadow-sm" />
         <div>

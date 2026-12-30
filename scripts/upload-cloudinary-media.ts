@@ -8,28 +8,11 @@ import * as schema from "../src/lib/db/schema";
 import { ulid } from "../src/lib/ulid";
 import { loadLocalEnv } from "./load-env";
 
-type EditorialUploadSpec = {
-  key: string;
-  file: string;
-};
-
 type ProductMediaUploadSpec = {
   publicIdSlug: string;
   file: string;
   altText: string;
 };
-
-const EDITORIAL_UPLOADS: readonly EditorialUploadSpec[] = [
-  { key: "cream", file: "public/images/cream.webp" },
-  { key: "eye", file: "public/images/eye.webp" },
-  { key: "hero", file: "public/images/hero.webp" },
-  { key: "open", file: "public/images/open.webp" },
-  { key: "range-editorial", file: "public/images/range-editorial.webp" },
-  { key: "ritual", file: "public/images/ritual.webp" },
-  { key: "routine-editorial", file: "public/images/routine-editorial.webp" },
-  { key: "serum-editorial", file: "public/images/serum-editorial.webp" },
-  { key: "wash-editorial", file: "public/images/wash-editorial.webp" },
-];
 
 // IMG_3112.JPG.jpeg is an exact SHA-256 duplicate of IMG_3108.JPG.jpeg, so it is omitted.
 const PRODUCT_MEDIA_UPLOADS: readonly ProductMediaUploadSpec[] = [
@@ -112,16 +95,6 @@ async function main() {
     secure: true,
   });
 
-  const editorialResults: Record<string, { secureUrl: string; width: number | null; height: number | null }> = {};
-  for (const item of EDITORIAL_UPLOADS) {
-    const uploaded = await uploadToCloudinary(path.join(rootDir, item.file), "fazcco/editorial", item.key);
-    editorialResults[item.key] = {
-      secureUrl: uploaded.secureUrl,
-      width: uploaded.width,
-      height: uploaded.height,
-    };
-  }
-
   const productMediaResults: Array<ProductMediaUploadSpec & Awaited<ReturnType<typeof uploadToCloudinary>>> = [];
   for (const item of PRODUCT_MEDIA_UPLOADS) {
     const uploaded = await uploadToCloudinary(path.join(rootDir, item.file), "fazcco/media", item.publicIdSlug);
@@ -175,7 +148,6 @@ async function main() {
   console.log(
     JSON.stringify(
       {
-        editorial: editorialResults,
         productMedia: productMediaResults.map((m) => ({
           slug: m.publicIdSlug,
           providerPublicId: m.providerPublicId,
