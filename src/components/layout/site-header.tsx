@@ -19,7 +19,19 @@ export default function SiteHeader({
   const pathname = usePathname();
   const isHome = pathname === "/";
   const [menuOpen, setMenuOpen] = useState(false);
+  const [scrolled, setScrolled] = useState(false);
   const { count, openDrawer, hydrated } = useBag();
+
+  useEffect(() => {
+    if (!isHome) return;
+    const onScroll = () => setScrolled(window.scrollY > 40);
+    const frame = window.requestAnimationFrame(onScroll);
+    window.addEventListener("scroll", onScroll, { passive: true });
+    return () => {
+      window.cancelAnimationFrame(frame);
+      window.removeEventListener("scroll", onScroll);
+    };
+  }, [isHome]);
 
   useEffect(() => {
     if (!menuOpen) return;
@@ -41,13 +53,17 @@ export default function SiteHeader({
     <header
       className={
         isHome
-          ? "absolute inset-x-3 top-[clamp(12px,2vw,28px)] z-20 rounded-[clamp(13px,2vw,29px)] border border-white/40 bg-[#47352b]/55 text-[#fffaf0] backdrop-blur-md sm:inset-x-[8.3%]"
+          ? `fixed inset-x-3 top-[clamp(12px,2vw,28px)] z-30 rounded-[clamp(14px,1.35vw,20px)] border text-[#fffaf0] transition-[background-color,border-color,box-shadow] duration-300 md:inset-x-[4%] lg:inset-x-[8.3%] ${
+              scrolled
+                ? "border-white/25 bg-[#3a2a21]/85 shadow-[0_10px_32px_rgba(24,14,8,0.28)] backdrop-blur-lg"
+                : "border-white/30 bg-[#47352b]/48 shadow-[0_8px_30px_rgba(24,14,8,0.16)] backdrop-blur-md"
+            }`
           : "relative z-20 border-b border-ink/10 bg-paper"
       }
     >
       <div
-        className={`grid grid-cols-[1fr_auto_1fr] items-center gap-1 ${
-          isHome ? "min-h-[clamp(52px,5.8vw,82px)] px-[2.5%] max-sm:px-1" : "mx-auto min-h-[76px] w-full max-w-[1440px] px-2 sm:px-8 lg:px-[5%]"
+        className={`grid grid-cols-[1fr_auto_1fr] items-center gap-2 ${
+          isHome ? "min-h-[clamp(52px,4.8vw,68px)] px-2 sm:px-[2.5%]" : "mx-auto min-h-[76px] w-full max-w-[1440px] px-2 sm:px-8 lg:px-[5%]"
         }`}
       >
         <div className="flex items-center">
@@ -58,7 +74,7 @@ export default function SiteHeader({
             <BrandLogo orientation="stacked" size="sm" priority />
           </Link>
         </div>
-        <nav aria-label="Main navigation" className="hidden items-center gap-3 text-sm font-medium tracking-[0.01em] md:flex lg:gap-7">
+        <nav aria-label="Main navigation" className="hidden items-center gap-3.5 text-[13px] font-medium tracking-[0.01em] md:flex lg:gap-7 lg:text-sm">
           {activeLinks.map((l) =>
             l.isExternal ? (
               <a
@@ -94,7 +110,7 @@ export default function SiteHeader({
           </button>
         </div>
       </div>
-      <nav id="mobile-nav" aria-label="Mobile navigation" hidden={!menuOpen} className="absolute top-[calc(100%+5px)] w-full rounded-xl border border-ink/15 bg-paper px-5 py-2 text-olive shadow-lg md:hidden">
+      <nav id="mobile-nav" aria-label="Mobile navigation" hidden={!menuOpen} className="absolute inset-x-0 top-[calc(100%+8px)] rounded-2xl border border-ink/15 bg-paper/95 px-5 py-2 text-olive shadow-lg backdrop-blur-md md:hidden">
         {mobileLinks.map((l) =>
           l.isExternal ? (
             <a

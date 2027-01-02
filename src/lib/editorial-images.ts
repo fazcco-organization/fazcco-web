@@ -3,7 +3,7 @@
  * Homepage campaign assets live under `fazcco/homepage/*` with the official FAZCCO logo composited.
  */
 export const EDITORIAL_IMAGES = {
-  "hero-campaign": "https://res.cloudinary.com/qkvot2fh/image/upload/v1798615764/fazcco/homepage/hero-campaign.webp",
+  "hero-campaign": "https://res.cloudinary.com/qkvot2fh/image/upload/v1798871793/fazcco/homepage/hero-macro-eye.webp",
   "cream-jar-campaign": "https://res.cloudinary.com/qkvot2fh/image/upload/v1798615766/fazcco/homepage/cream-jar-campaign.webp",
   "serum-campaign": "https://res.cloudinary.com/qkvot2fh/image/upload/v1798615767/fazcco/homepage/serum-campaign.webp",
   "moisturizer-campaign": "https://res.cloudinary.com/qkvot2fh/image/upload/v1798615768/fazcco/homepage/moisturizer-campaign.webp",

@@ -50,15 +50,15 @@ export default function HomeSectionsRenderer({
                   priority={!isPreview}
                   sizes="100vw"
                   className="absolute inset-0 -z-20"
-                  imgClassName="object-cover object-[center_35%]"
+                  imgClassName="object-cover object-[center_43%]"
                 />
                 <div
                   aria-hidden="true"
-                  className="pointer-events-none absolute inset-0 -z-10 bg-gradient-to-t from-[#2a190e]/55 via-transparent to-[#2a190e]/20"
+                  className="pointer-events-none absolute inset-0 -z-10 bg-gradient-to-t from-[#2a190e]/40 via-transparent to-[#2a190e]/15"
                 />
                 <h1
                   id="hero-title"
-                  className="absolute inset-x-[4%] bottom-[clamp(20px,4.5vh,48px)] text-center font-brand text-[clamp(3.5rem,17vw,20.5rem)] font-semibold uppercase leading-[0.82] tracking-[0.02em] text-[#fffaf0] drop-shadow-[0_4px_24px_rgba(32,18,10,0.45)] select-none"
+                  className="absolute inset-x-[4%] bottom-[clamp(24px,5vh,52px)] text-center font-brand text-[clamp(3.4rem,14.5vw,13.5rem)] font-medium uppercase leading-[0.86] tracking-[0.04em] text-[#fffaf0] drop-shadow-[0_4px_24px_rgba(32,18,10,0.35)] select-none"
                 >
                   {section.title}
                 </h1>
